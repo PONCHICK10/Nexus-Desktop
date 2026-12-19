@@ -294,10 +294,11 @@ public sealed class MediaService : IDisposable
                 s.Duration = duration;
                 s.TimelineSupported = timelineSupported;
                 s.CoverPath = cover;
-                s.CanGoNext = playback.IsNextEnabled;
-                s.CanGoPrevious = playback.IsPreviousEnabled;
+                var controls = playback.Controls;
+                s.CanGoNext = controls.IsNextEnabled;
+                s.CanGoPrevious = controls.IsPreviousEnabled;
                 s.CanTogglePlayPause =
-                    playback.IsPauseEnabled || playback.IsPlayEnabled;
+                    controls.IsPauseEnabled || controls.IsPlayEnabled;
                 s.CanSeek = timelineSupported;
             });
         }
@@ -403,7 +404,7 @@ public sealed class MediaService : IDisposable
         try
         {
             var session = PickSession();
-            if (session is not null && session.GetPlaybackInfo().IsNextEnabled)
+            if (session is not null && session.GetPlaybackInfo().Controls.IsNextEnabled)
                 await session.TrySkipNextAsync();
             await UpdateAsync();
         }
@@ -416,7 +417,7 @@ public sealed class MediaService : IDisposable
         {
             var session = PickSession();
             if (session is not null &&
-                session.GetPlaybackInfo().IsPreviousEnabled)
+                session.GetPlaybackInfo().Controls.IsPreviousEnabled)
                 await session.TrySkipPreviousAsync();
             await UpdateAsync();
         }
@@ -431,7 +432,7 @@ public sealed class MediaService : IDisposable
             if (session is null) return;
 
             var info = session.GetPlaybackInfo();
-            if (info.IsPauseEnabled || info.IsPlayEnabled)
+            if (info.Controls.IsPauseEnabled || info.Controls.IsPlayEnabled)
                 await session.TryTogglePlayPauseAsync();
 
             await UpdateAsync();

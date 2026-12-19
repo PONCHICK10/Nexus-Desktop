@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -82,7 +83,12 @@ public partial class TaskbarOverlayWindow : Window
         };
 
         MouseWheel += OnMouseWheel;
-        MouseMiddleButtonUp += (_, _) => App.Audio?.ToggleMute();
+        // WPF has no dedicated middle-button event: use MouseDown.
+        MouseDown += (_, args) =>
+        {
+            if (args.ChangedButton == MouseButton.Middle)
+                App.Audio?.ToggleMute();
+        };
         MouseRightButtonUp += (_, _) =>
         {
             App.OpenMain();

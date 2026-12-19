@@ -146,7 +146,7 @@ public class ProfilesViewModel : ViewModelBase
         profile.WidgetsVisible = settings.WidgetsVisible;
     }
 
-    private void DeleteProfile(string name)
+    public void DeleteProfile(string name)
     {
         var profile = Find(name);
         if (profile is null || profile.BuiltIn) return;
