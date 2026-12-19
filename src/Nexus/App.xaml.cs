@@ -147,9 +147,7 @@ public partial class App : Application
 
     public static void OpenMain()
     {
-        if (MainWindow is null) return;
-
-        var window = (MainWindow)MainWindow;
+        if (Current.MainWindow is not MainWindow window) return;
         window.ShowMain();
     }
 
@@ -332,7 +330,7 @@ public partial class App : Application
         Widgets?.RebuildAll();
         RefreshOverlay();
         MainVm = new MainViewModel();
-        if (MainWindow is MainWindow window)
+        if (Current.MainWindow is MainWindow window)
             window.BindViewModel(MainVm);
         Tray?.RebuildProfileItems(Settings.Current.Profiles,
             Settings.Current.ActiveProfile);

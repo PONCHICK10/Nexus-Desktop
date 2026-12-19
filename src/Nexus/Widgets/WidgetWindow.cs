@@ -31,7 +31,7 @@ public sealed class WidgetWindow : Window
     private readonly ScaleTransform _scaleTransform;
 
     private readonly Border _chrome;
-    private readonly TextBlock _chromeTitle;
+    private TextBlock _chromeTitle;
 
     private bool _dragging;
     private Point _dragStartCursor;
@@ -169,13 +169,13 @@ public sealed class WidgetWindow : Window
 
         // Resize handles (4 corners)
         grid.Children.Add(CornerThumb(HorizontalAlignment.Left,
-            VerticalAlignment.Top, Cursor.SizeNWSE));
+            VerticalAlignment.Top, Cursors.SizeNWSE));
         grid.Children.Add(CornerThumb(HorizontalAlignment.Right,
-            VerticalAlignment.Top, Cursor.SizeNESW));
+            VerticalAlignment.Top, Cursors.SizeNESW));
         grid.Children.Add(CornerThumb(HorizontalAlignment.Left,
-            VerticalAlignment.Bottom, Cursor.SizeNESW));
+            VerticalAlignment.Bottom, Cursors.SizeNESW));
         grid.Children.Add(CornerThumb(HorizontalAlignment.Right,
-            VerticalAlignment.Bottom, Cursor.SizeNWSE));
+            VerticalAlignment.Bottom, Cursors.SizeNWSE));
 
         chrome.Child = grid;
         return chrome;
@@ -312,7 +312,7 @@ public sealed class WidgetWindow : Window
             return;
 
         _dragging = true;
-        _dragStartCursor = Cursor.Position;
+        _dragStartCursor = Mouse.Position;
         _dragStartPos = new Point(Left, Top);
         CaptureMouse();
         e.Handled = true;
@@ -325,8 +325,8 @@ public sealed class WidgetWindow : Window
         double dpi = PresentationSource.FromVisual(this)?.CompositionTarget
             ?.TransformFromDevice.M11 ?? 1.0;
 
-        double dx = (Cursor.Position.X - _dragStartCursor.X) / dpi;
-        double dy = (Cursor.Position.Y - _dragStartCursor.Y) / dpi;
+        double dx = (Mouse.Position.X - _dragStartCursor.X) / dpi;
+        double dy = (Mouse.Position.Y - _dragStartCursor.Y) / dpi;
 
         double nx = _dragStartPos.X + dx;
         double ny = _dragStartPos.Y + dy;
