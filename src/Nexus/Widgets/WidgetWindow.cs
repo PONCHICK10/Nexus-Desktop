@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -20,8 +21,8 @@ namespace NexusDesktop.Widgets;
 public sealed class WidgetWindow : Window
 {
     private const double ShadowMargin = 6;
-    private const double MinWidth = 100;
-    private const double MinHeight = 70;
+    private const double MinWidgetWidth = 100;
+    private const double MinWidgetHeight = 70;
 
     private readonly WidgetManager _manager;
     private readonly Grid _root;
@@ -268,26 +269,26 @@ public sealed class WidgetWindow : Window
 
             if (h == HorizontalAlignment.Left)
             {
-                var newWidth = Math.Max(MinWidth, Width - dx);
+                var newWidth = Math.Max(MinWidgetWidth, Width - dx);
                 var applied = Width - newWidth;
                 Left += applied;
                 Width = newWidth;
             }
             else
             {
-                Width = Math.Max(MinWidth, Width + dx);
+                Width = Math.Max(MinWidgetWidth, Width + dx);
             }
 
             if (v == VerticalAlignment.Top)
             {
-                var newHeight = Math.Max(MinHeight, Height - dy);
+                var newHeight = Math.Max(MinWidgetHeight, Height - dy);
                 var applied = Height - newHeight;
                 Top += applied;
                 Height = newHeight;
             }
             else
             {
-                Height = Math.Max(MinHeight, Height + dy);
+                Height = Math.Max(MinWidgetHeight, Height + dy);
             }
 
             SyncToInstance();

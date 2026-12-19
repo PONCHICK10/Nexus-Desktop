@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using NexusDesktop.ViewModels;
 
 namespace NexusDesktop.Views;

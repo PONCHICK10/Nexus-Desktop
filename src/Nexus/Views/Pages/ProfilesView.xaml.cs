@@ -13,26 +13,26 @@ public partial class ProfilesView : UserControl
         Unloaded += (_, _) => (DataContext as ProfilesViewModel)?.Detach();
     }
 
-    private static string? Name(object sender) =>
+    private static string? ItemKey(object sender) =>
         (sender as FrameworkElement)?.DataContext as string;
 
     private ProfilesViewModel? Vm => DataContext as ProfilesViewModel;
 
     private void OnApply(object sender, RoutedEventArgs e)
     {
-        if (Name(sender) is { } name)
+        if (ItemKey(sender) is { } name)
             Vm?.ApplyProfile(name);
     }
 
     private void OnSave(object sender, RoutedEventArgs e)
     {
-        if (Name(sender) is { } name)
+        if (ItemKey(sender) is { } name)
             Vm?.SaveTo(name);
     }
 
     private void OnDelete(object sender, RoutedEventArgs e)
     {
-        if (Name(sender) is { } name)
+        if (ItemKey(sender) is { } name)
             Vm?.DeleteProfile(name);
     }
 }

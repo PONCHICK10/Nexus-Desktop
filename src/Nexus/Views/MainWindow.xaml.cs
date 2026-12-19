@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
@@ -21,7 +22,7 @@ public partial class MainWindow : Window
         VersionLabel.Text = $"v{App.VersionText.ToUpperInvariant()}";
 
         ApplyPlacement();
-        BindViewModel(App.Main);
+        BindViewModel(App.MainVm);
 
         Loaded += (_, _) =>
         {

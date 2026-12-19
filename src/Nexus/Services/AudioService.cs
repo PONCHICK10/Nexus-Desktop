@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using NexusDesktop.Interop;
 using NexusDesktop.Models;
@@ -63,14 +64,14 @@ public sealed class AudioService : IDisposable
         try
         {
             if (_enumerator is not null &&
-                _enumerator.EnumAudioEndpoints(CoreAudio.EDataFlow.Render,
+                _enumerator.EnumAudioEndpoints(EDataFlow.Render,
                     CoreAudio.DeviceStateActive, out var collection) == 0)
             {
                 collection.GetCount(out uint count);
 
                 string? defaultId = null;
                 if (_enumerator.GetDefaultAudioEndpoint(
-                        CoreAudio.EDataFlow.Render, CoreAudio.ERole.Console,
+                        EDataFlow.Render, ERole.Console,
                         out var def) == 0)
                 {
                     def.GetId(out defaultId);
@@ -350,7 +351,7 @@ public sealed class AudioService : IDisposable
         try
         {
             if (_enumerator.GetDefaultAudioEndpoint(
-                    CoreAudio.EDataFlow.Render, CoreAudio.ERole.Multimedia,
+                    EDataFlow.Render, ERole.Multimedia,
                     out var device) != 0)
                 return;
 
@@ -462,10 +463,10 @@ public sealed class AudioService : IDisposable
             return 0;
         }
 
-        public int OnDefaultDeviceChanged(CoreAudio.EDataFlow flow,
-            CoreAudio.ERole role, string defaultDeviceId)
+        public int OnDefaultDeviceChanged(EDataFlow flow,
+            ERole role, string defaultDeviceId)
         {
-            if (!_owner._disposed && flow == CoreAudio.EDataFlow.Render)
+            if (!_owner._disposed && flow == EDataFlow.Render)
                 _owner.HandleDefaultChanged();
             return 0;
         }

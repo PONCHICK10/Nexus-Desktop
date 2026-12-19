@@ -26,7 +26,7 @@ public partial class App : Application
     public static SystemMonitorService SystemMonitor { get; private set; } = null!;
     public static NetworkMonitorService? NetworkMonitor { get; private set; }
     public static ToastService Toast { get; private set; } = null!;
-    public static MainViewModel Main { get; private set; } = null!;
+    public static MainViewModel MainVm { get; private set; } = null!;
     public static TaskbarOverlayWindow? Overlay { get; private set; }
     public static bool GameModeActive { get; private set; }
     public static bool IsExiting { get; private set; }
@@ -127,7 +127,7 @@ public partial class App : Application
             Overlay.Show();
         }
 
-        Main = new MainViewModel();
+        MainVm = new MainViewModel();
 
         var window = new MainWindow();
         MainWindow = window;
@@ -143,7 +143,7 @@ public partial class App : Application
     // Navigation helpers used by view-models
     // ------------------------------------------------------------------
 
-    public static void Navigate(string pageId) => Main?.Select(pageId);
+    public static void Navigate(string pageId) => MainVm?.Select(pageId);
 
     public static void OpenMain()
     {
@@ -245,7 +245,7 @@ public partial class App : Application
         Tray.ExitRequested = ExitApplication;
         Tray.ApplyProfileRequested = name =>
         {
-            if (Main?.Page("profiles") is ProfilesViewModel vm)
+            if (MainVm?.Page("profiles") is ProfilesViewModel vm)
                 vm.ApplyProfile(name);
             else
                 new ProfilesViewModel().ApplyProfile(name);
@@ -331,9 +331,9 @@ public partial class App : Application
         ApplyTheme();
         Widgets?.RebuildAll();
         RefreshOverlay();
-        Main = new MainViewModel();
+        MainVm = new MainViewModel();
         if (MainWindow is MainWindow window)
-            window.BindViewModel(Main);
+            window.BindViewModel(MainVm);
         Tray?.RebuildProfileItems(Settings.Current.Profiles,
             Settings.Current.ActiveProfile);
     }

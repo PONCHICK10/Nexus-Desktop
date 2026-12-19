@@ -79,7 +79,7 @@ public sealed class MediaService : IDisposable
 
     private void OnSessionsChanged(
         GlobalSystemMediaTransportControlsSessionManager sender,
-        GlobalSystemMediaTransportControlsSessionSessionsChangedEventArgs args)
+        SessionsChangedEventArgs args)
     {
         RefreshSessions();
         AttachSession(PickSession());
@@ -88,7 +88,7 @@ public sealed class MediaService : IDisposable
 
     private void OnCurrentSessionChanged(
         GlobalSystemMediaTransportControlsSessionManager sender,
-        GlobalSystemMediaTransportControlsSessionCurrentSessionChangedEventArgs args)
+        CurrentSessionChangedEventArgs args)
     {
         AttachSession(PickSession());
         _ = UpdateAsync();
@@ -96,7 +96,7 @@ public sealed class MediaService : IDisposable
 
     private void OnMediaPropertiesChanged(
         GlobalSystemMediaTransportControlsSession sender,
-        GlobalSystemMediaTransportControlsSessionMediaPropertiesChangedEventArgs args)
+        MediaPropertiesChangedEventArgs args)
     {
         _ = UpdateAsync();
     }
