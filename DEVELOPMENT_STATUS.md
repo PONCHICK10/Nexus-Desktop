@@ -1,13 +1,15 @@
 # DEVELOPMENT_STATUS — NEXUS Desktop 0.2.1 Stability
 
-Статус: **этап 0.2.1 закоммичен, ожидает верификации в GitHub Actions**
-(ветка `arena/9ec01685-nexus-desktop`, PR #1). Все шесть целевых багов
-исправлены в коде; ручные сценарии (MANUAL_TESTS.md) требуют Windows
-и выполняются после сборки пре-релиза `v0.2.1-alpha.<run>.<attempt>`.
-В песочнице нет Windows-SDK и NuGet — локальная сборка невозможна,
-верификация только через Actions (restore → build → test → publish →
-Inno → SHA256SUMS → артефакты → пре-релиз). Релизы 0.1.0 и 0.2.0
-не тронуты.
+Статус: **CI зелёный** (run 50501790054, коммит 775d29f): restore →
+build (0 ошибок) → тесты xunit (ThemeContrastTests, DiagnosticLogTests,
+LayoutMiniPlayer-физ px и все прежние — зелёные) → publish win-x64 →
+Nexus-Portable.zip → Inno → SHA256SUMS.txt → артефакты → пре-релиз
+**v0.2.1-alpha.15.1** (Nexus-Setup.exe 70.29 MB, Nexus-Portable.zip
+70.11 MB). Все шесть целевых багов исправлены; ручные сценарии
+(MANUAL_TESTS.md, 50 шт.) требуют Windows 11 и выполняются на ней —
+в песочнице нет Windows-SDK и NuGet, локальная сборка невозможна.
+Релизы 0.1.0 (v0.1.0-alpha.1.1) и 0.2.0 (v0.2.0-alpha.12.1) не тронуты,
+стабильного релиза нет.
 
 ## 0.2.1: что исправлено (этот этап)
 
