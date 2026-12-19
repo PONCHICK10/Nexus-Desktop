@@ -1,7 +1,11 @@
 # DEVELOPMENT_STATUS — NEXUS Desktop 0.2.0 Reborn
 
-Статус: код этапа 0.2.0 написан, ожидает сборки и тестов в GitHub Actions
-(в песочнице нет Windows-SDK и доступа к NuGet).
+Статус: **этап собран и проверен в GitHub Actions** (run 50489767844,
+коммит 1189978): restore → build (0 ошибок) → тесты xunit (все зелёные) →
+publish win-x64 single-file → Nexus-Portable.zip → Inno Setup →
+SHA256SUMS.txt → артефакты → пре-релиз `v0.2.0-alpha.12.1`
+(релиз 0.1.0 не тронут). В песочнице нет Windows-SDK и NuGet —
+локальная сборка невозможна, верификация только через Actions.
 
 ## Что реализовано
 
