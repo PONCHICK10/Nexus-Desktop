@@ -385,7 +385,7 @@ public sealed class MediaService : IDisposable
 
         try
         {
-            var playing = current.PlaybackInfo?.PlaybackStatus ==
+            var playing = current.GetPlaybackInfo()?.PlaybackStatus ==
                 GlobalSystemMediaTransportControlsSessionPlaybackStatus
                     .Playing;
             if (!playing) return null; // не играет — не отбираем нашу
