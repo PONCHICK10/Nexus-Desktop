@@ -14,659 +14,49 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Install .NET 10
+      - name: Install .NET 10 SDK
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
-      - name: Create NEXUS project
+      - name: Restore dependencies
+        run: dotnet restore src/Nexus/Nexus.csproj
+
+      - name: Build (Release)
+        run: dotnet build src/Nexus/Nexus.csproj -c Release --no-restore
+
+      - name: Run tests
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path src | Out-Null
+          $output = dotnet test tests/Nexus.Tests/Nexus.Tests.csproj `
+            -c Release `
+            --logger "console;verbosity=normal" 2>&1 | Out-String
 
-          @'
-          <Project Sdk="Microsoft.NET.Sdk">
-            <PropertyGroup>
-              <OutputType>WinExe</OutputType>
-              <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
-              <UseWindowsForms>true</UseWindowsForms>
-              <ImplicitUsings>enable</ImplicitUsings>
-              <Nullable>enable</Nullable>
-              <AssemblyName>Nexus</AssemblyName>
-              <RootNamespace>NexusDesktop</RootNamespace>
-              <Version>0.1.0</Version>
-              <Product>NEXUS Desktop</Product>
-              <Company>PONCHICK10</Company>
-              <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-            </PropertyGroup>
-          </Project>
-          '@ | Set-Content src/Nexus.csproj -Encoding utf8
+          Write-Host $output
+          $code = $LASTEXITCODE
 
-          @'
-          using System;
-          using System.Drawing;
-          using System.Windows.Forms;
-          using System.Text.Json;
-          using System.Globalization;
-          using Microsoft.Win32;
-          using Windows.Media.Control;
+          if ($code -ne 0) {
+            $output -split "`r?`n" |
+              Where-Object {
+                $_ -match "error CS" -or
+                $_ -match "^\s*Failed\s" -or
+                $_ -match "Failed!" -or
+                $_ -match "Assert\." -or
+                $_ -match "^\s*Expected:" -or
+                $_ -match "^\s*Actual:" -or
+                $_ -match "Error Message" -or
+                $_ -match "^\s+System\.[\w.]*Exception" -or
+                $_ -match "^\s+Message:"
+              } |
+              ForEach-Object { "::error tests::$_" }
 
-          namespace NexusDesktop;
-
-          internal static class Program
-          {
-              [STAThread]
-              static void Main()
-              {
-                  using var mutex = new Mutex(
-                      true, @"Local\NexusDesktopApp", out bool first);
-
-                  if (!first) return;
-
-                  ApplicationConfiguration.Initialize();
-                  Application.Run(new MainWindow());
-                  GC.KeepAlive(mutex);
-              }
+            exit $code
           }
 
-          public class UserSettings
-          {
-              public bool ClockEnabled { get; set; } = true;
-              public int ClockX { get; set; } = 30;
-              public int ClockY { get; set; } = 30;
-          }
-
-          public static class Storage
-          {
-              public static readonly string Folder = Path.Combine(
-                  Environment.GetFolderPath(
-                      Environment.SpecialFolder.LocalApplicationData),
-                  "NexusDesktop", "Settings");
-
-              public static readonly string FileName =
-                  Path.Combine(Folder, "settings.json");
-
-              public static UserSettings Load()
-              {
-                  try
-                  {
-                      if (File.Exists(FileName))
-                          return JsonSerializer.Deserialize<UserSettings>(
-                              File.ReadAllText(FileName)) ?? new();
-                  }
-                  catch { }
-
-                  return new();
-              }
-
-              public static void Save(UserSettings settings)
-              {
-                  try
-                  {
-                      Directory.CreateDirectory(Folder);
-
-                      File.WriteAllText(FileName,
-                          JsonSerializer.Serialize(settings,
-                          new JsonSerializerOptions
-                          {
-                              WriteIndented = true
-                          }));
-                  }
-                  catch { }
-              }
-          }
-
-          public class ClockWidget : Form
-          {
-              private readonly UserSettings settings;
-              private readonly Label timeLabel = new();
-              private readonly Label dateLabel = new();
-
-              private readonly System.Windows.Forms.Timer timer =
-                  new() { Interval = 1000 };
-
-              private bool dragging;
-              private Point startCursor;
-              private Point startWindow;
-
-              public ClockWidget(UserSettings config)
-              {
-                  settings = config;
-
-                  FormBorderStyle = FormBorderStyle.None;
-                  ShowInTaskbar = false;
-                  StartPosition = FormStartPosition.Manual;
-                  BackColor = Color.FromArgb(20, 20, 24);
-                  Opacity = 0.90;
-                  Size = new Size(250, 126);
-
-                  var area = Screen.PrimaryScreen!.WorkingArea;
-
-                  Location = new Point(
-                      Math.Clamp(settings.ClockX, area.Left,
-                          Math.Max(area.Left, area.Right - Width)),
-                      Math.Clamp(settings.ClockY, area.Top,
-                          Math.Max(area.Top, area.Bottom - Height)));
-
-                  var accent = new Panel
-                  {
-                      BackColor = Color.FromArgb(255, 40, 27),
-                      Dock = DockStyle.Left,
-                      Width = 4
-                  };
-
-                  timeLabel.Location = new Point(12, 7);
-                  timeLabel.Size = new Size(226, 73);
-                  timeLabel.Font = new Font(
-                      "Segoe UI", 33, FontStyle.Bold);
-                  timeLabel.ForeColor = Color.White;
-                  timeLabel.TextAlign =
-                      ContentAlignment.MiddleCenter;
-
-                  dateLabel.Location = new Point(12, 77);
-                  dateLabel.Size = new Size(226, 35);
-                  dateLabel.Font = new Font("Segoe UI", 11);
-                  dateLabel.ForeColor =
-                      Color.FromArgb(190, 190, 200);
-                  dateLabel.TextAlign =
-                      ContentAlignment.MiddleCenter;
-
-                  Controls.AddRange(
-                      new Control[] { accent, timeLabel, dateLabel });
-
-                  foreach (Control control in new Control[]
-                      { this, timeLabel, dateLabel, accent })
-                  {
-                      control.MouseDown += BeginDrag;
-                      control.MouseMove += MoveWidget;
-                      control.MouseUp += EndDrag;
-                      control.Cursor = Cursors.SizeAll;
-                  }
-
-                  UpdateClock();
-                  timer.Tick += (_, _) => UpdateClock();
-                  timer.Start();
-
-                  FormClosed += (_, _) => timer.Dispose();
-              }
-
-              private void UpdateClock()
-              {
-                  timeLabel.Text = DateTime.Now.ToString("HH:mm");
-
-                  dateLabel.Text = DateTime.Now.ToString(
-                      "dddd, d MMMM",
-                      CultureInfo.GetCultureInfo("ru-RU"));
-              }
-
-              private void BeginDrag(object? sender, MouseEventArgs e)
-              {
-                  if (e.Button != MouseButtons.Left) return;
-
-                  dragging = true;
-                  startCursor = Cursor.Position;
-                  startWindow = Location;
-              }
-
-              private void MoveWidget(object? sender, MouseEventArgs e)
-              {
-                  if (!dragging) return;
-
-                  Location = new Point(
-                      startWindow.X + Cursor.Position.X - startCursor.X,
-                      startWindow.Y + Cursor.Position.Y - startCursor.Y);
-              }
-
-              private void EndDrag(object? sender, MouseEventArgs e)
-              {
-                  dragging = false;
-                  settings.ClockX = Left;
-                  settings.ClockY = Top;
-                  Storage.Save(settings);
-              }
-          }
-
-          public class MainWindow : Form
-          {
-              private static readonly Color Background =
-                  Color.FromArgb(15, 15, 18);
-
-              private static readonly Color Card =
-                  Color.FromArgb(30, 30, 35);
-
-              private static readonly Color Accent =
-                  Color.FromArgb(255, 40, 27);
-
-              private static readonly Color Muted =
-                  Color.FromArgb(170, 170, 182);
-
-              private readonly UserSettings settings = Storage.Load();
-              private readonly NotifyIcon tray = new();
-              private readonly ClockWidget clock;
-
-              private readonly Label track = new();
-              private readonly Label artist = new();
-              private readonly Label source = new();
-
-              private readonly System.Windows.Forms.Timer mediaTimer =
-                  new() { Interval = 2000 };
-
-              private GlobalSystemMediaTransportControlsSessionManager?
-                  manager;
-
-              private bool exiting;
-              private bool updating;
-
-              private const string StartupKey =
-                  @"Software\Microsoft\Windows\CurrentVersion\Run";
-
-              public MainWindow()
-              {
-                  Text = "NEXUS Desktop";
-                  ClientSize = new Size(880, 570);
-                  FormBorderStyle = FormBorderStyle.FixedSingle;
-                  MaximizeBox = false;
-                  StartPosition = FormStartPosition.CenterScreen;
-                  BackColor = Background;
-                  ForeColor = Color.White;
-                  Font = new Font("Segoe UI", 10);
-                  Icon = SystemIcons.Application;
-
-                  clock = new ClockWidget(settings);
-
-                  BuildInterface();
-                  BuildTray();
-
-                  Shown += async (_, _) =>
-                  {
-                      if (settings.ClockEnabled)
-                          clock.Show();
-
-                      if (Environment.GetCommandLineArgs()
-                          .Contains("--tray"))
-                          Hide();
-
-                      try
-                      {
-                          manager = await
-                              GlobalSystemMediaTransportControlsSessionManager
-                              .RequestAsync();
-
-                          await UpdateMedia();
-
-                          mediaTimer.Tick += async (_, _) =>
-                              await UpdateMedia();
-
-                          mediaTimer.Start();
-                      }
-                      catch
-                      {
-                          track.Text = "Медиасессия недоступна";
-                          artist.Text = "Проверьте настройки Windows";
-                      }
-                  };
-
-                  FormClosing += (_, e) =>
-                  {
-                      if (!exiting &&
-                          e.CloseReason == CloseReason.UserClosing)
-                      {
-                          e.Cancel = true;
-                          Hide();
-                      }
-                  };
-
-                  FormClosed += (_, _) =>
-                  {
-                      mediaTimer.Dispose();
-                      clock.Close();
-                      tray.Visible = false;
-                      tray.Dispose();
-                  };
-              }
-
-              private Label TextLabel(
-                  string text, int x, int y, int width, int height,
-                  float size, Color color, bool bold = false)
-              {
-                  return new Label
-                  {
-                      Text = text,
-                      Location = new Point(x, y),
-                      Size = new Size(width, height),
-                      ForeColor = color,
-                      Font = new Font("Segoe UI", size,
-                          bold ? FontStyle.Bold : FontStyle.Regular),
-                      TextAlign = ContentAlignment.MiddleLeft,
-                      AutoEllipsis = true
-                  };
-              }
-
-              private Button MakeButton(
-                  string text, int x, int y, int width,
-                  Action action, bool primary = false)
-              {
-                  var button = new Button
-                  {
-                      Text = text,
-                      Location = new Point(x, y),
-                      Size = new Size(width, 40),
-                      FlatStyle = FlatStyle.Flat,
-                      BackColor = primary
-                          ? Accent : Color.FromArgb(48, 48, 55),
-                      ForeColor = Color.White,
-                      Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                      Cursor = Cursors.Hand
-                  };
-
-                  button.FlatAppearance.BorderSize = 0;
-                  button.Click += (_, _) => action();
-
-                  return button;
-              }
-
-              private void BuildInterface()
-              {
-                  var sidebar = new Panel
-                  {
-                      Dock = DockStyle.Left,
-                      Width = 205,
-                      BackColor = Color.FromArgb(21, 21, 25)
-                  };
-
-                  sidebar.Controls.Add(
-                      TextLabel("N E X U S", 20, 24,
-                          180, 48, 21, Accent, true));
-
-                  sidebar.Controls.Add(
-                      TextLabel("DESKTOP", 23, 69,
-                          160, 20, 9, Muted));
-
-                  sidebar.Controls.Add(
-                      TextLabel("●  Главная", 24, 135,
-                          160, 35, 12, Accent, true));
-
-                  sidebar.Controls.Add(
-                      TextLabel("Виджеты", 24, 189,
-                          160, 30, 11, Muted));
-
-                  sidebar.Controls.Add(
-                      TextLabel("Мультимедиа", 24, 234,
-                          160, 30, 11, Muted));
-
-                  sidebar.Controls.Add(
-                      TextLabel("Персонализация", 24, 279,
-                          175, 30, 11, Muted));
-
-                  sidebar.Controls.Add(
-                      TextLabel("Скоро в обновлениях", 24, 320,
-                          170, 30, 9, Muted));
-
-                  sidebar.Controls.Add(
-                      TextLabel("v0.1.0 ALPHA", 24, 516,
-                          170, 28, 10, Muted));
-
-                  Controls.Add(sidebar);
-
-                  Controls.Add(TextLabel(
-                      "Панель управления", 240, 24,
-                      580, 48, 23, Color.White, true));
-
-                  Controls.Add(TextLabel(
-                      "Твой рабочий стол. Твои правила.",
-                      242, 76, 570, 28, 11, Muted));
-
-                  var music = new Panel
-                  {
-                      BackColor = Card,
-                      Location = new Point(240, 120),
-                      Size = new Size(605, 202)
-                  };
-
-                  source.Location = new Point(20, 12);
-                  source.Size = new Size(565, 25);
-                  source.ForeColor = Accent;
-                  source.Text = "МУЗЫКА";
-                  source.AutoEllipsis = true;
-
-                  track.Location = new Point(20, 44);
-                  track.Size = new Size(565, 42);
-                  track.ForeColor = Color.White;
-                  track.Font = new Font(
-                      "Segoe UI", 18, FontStyle.Bold);
-                  track.Text = "Сейчас ничего не играет";
-                  track.AutoEllipsis = true;
-
-                  artist.Location = new Point(22, 88);
-                  artist.Size = new Size(560, 29);
-                  artist.ForeColor = Muted;
-                  artist.Text = "Запустите музыкальный плеер";
-                  artist.AutoEllipsis = true;
-
-                  music.Controls.AddRange(
-                      new Control[] { source, track, artist });
-
-                  music.Controls.Add(MakeButton(
-                      "◀◀", 20, 140, 100,
-                      () => _ = MediaAction(0)));
-
-                  music.Controls.Add(MakeButton(
-                      "Играть / Пауза", 132, 140, 170,
-                      () => _ = MediaAction(1), true));
-
-                  music.Controls.Add(MakeButton(
-                      "▶▶", 314, 140, 100,
-                      () => _ = MediaAction(2)));
-
-                  Controls.Add(music);
-
-                  var options = new Panel
-                  {
-                      BackColor = Card,
-                      Location = new Point(240, 340),
-                      Size = new Size(605, 148)
-                  };
-
-                  var clockCheck = new CheckBox
-                  {
-                      Text = "Показывать виджет часов",
-                      Checked = settings.ClockEnabled,
-                      Location = new Point(22, 19),
-                      Size = new Size(550, 37),
-                      ForeColor = Color.White
-                  };
-
-                  clockCheck.CheckedChanged += (_, _) =>
-                  {
-                      settings.ClockEnabled = clockCheck.Checked;
-
-                      if (settings.ClockEnabled)
-                          clock.Show();
-                      else
-                          clock.Hide();
-
-                      Storage.Save(settings);
-                  };
-
-                  var startup = new CheckBox
-                  {
-                      Text = "Запускать вместе с Windows",
-                      Location = new Point(22, 64),
-                      Size = new Size(550, 37),
-                      ForeColor = Color.White
-                  };
-
-                  using (var key =
-                      Registry.CurrentUser.OpenSubKey(StartupKey))
-                  {
-                      startup.Checked =
-                          key?.GetValue("NexusDesktop") != null;
-                  }
-
-                  startup.CheckedChanged += (_, _) =>
-                  {
-                      try
-                      {
-                          using var key =
-                              Registry.CurrentUser.CreateSubKey(StartupKey);
-
-                          if (startup.Checked)
-                              key.SetValue("NexusDesktop",
-                                  "\"" + Application.ExecutablePath +
-                                  "\" --tray");
-                          else
-                              key.DeleteValue("NexusDesktop", false);
-                      }
-                      catch (Exception ex)
-                      {
-                          MessageBox.Show(ex.Message, "NEXUS");
-                      }
-                  };
-
-                  options.Controls.Add(clockCheck);
-                  options.Controls.Add(startup);
-
-                  options.Controls.Add(TextLabel(
-                      "Положение часов сохраняется автоматически.",
-                      22, 107, 550, 24, 9, Muted));
-
-                  Controls.Add(options);
-
-                  Controls.Add(MakeButton(
-                      "Свернуть в трей", 240, 505, 190,
-                      Hide, true));
-
-                  Controls.Add(MakeButton(
-                      "Выход", 725, 505, 120, ExitApp));
-              }
-
-              private void BuildTray()
-              {
-                  var menu = new ContextMenuStrip();
-
-                  menu.Items.Add("Открыть NEXUS", null,
-                      (_, _) => ShowMain());
-
-                  menu.Items.Add(new ToolStripSeparator());
-
-                  menu.Items.Add("Предыдущий трек", null,
-                      (_, _) => _ = MediaAction(0));
-
-                  menu.Items.Add("Играть / Пауза", null,
-                      (_, _) => _ = MediaAction(1));
-
-                  menu.Items.Add("Следующий трек", null,
-                      (_, _) => _ = MediaAction(2));
-
-                  menu.Items.Add(new ToolStripSeparator());
-
-                  menu.Items.Add("Выход", null,
-                      (_, _) => ExitApp());
-
-                  tray.Icon = SystemIcons.Application;
-                  tray.Text = "NEXUS Desktop";
-                  tray.ContextMenuStrip = menu;
-                  tray.Visible = true;
-
-                  tray.MouseClick += (_, e) =>
-                  {
-                      if (e.Button == MouseButtons.Left)
-                          ShowMain();
-                  };
-              }
-
-              private void ShowMain()
-              {
-                  Show();
-                  WindowState = FormWindowState.Normal;
-                  Activate();
-              }
-
-              private async Task UpdateMedia()
-              {
-                  if (updating || manager == null) return;
-
-                  updating = true;
-
-                  try
-                  {
-                      var session = manager.GetCurrentSession();
-
-                      if (session == null)
-                      {
-                          source.Text = "МУЗЫКА";
-                          track.Text = "Сейчас ничего не играет";
-                          artist.Text = "Запустите Spotify или Яндекс Музыку";
-                          return;
-                      }
-
-                      var properties =
-                          await session.TryGetMediaPropertiesAsync();
-
-                      if (IsDisposed) return;
-
-                      source.Text = session.SourceAppUserModelId;
-
-                      track.Text =
-                          string.IsNullOrWhiteSpace(properties.Title)
-                          ? "Без названия"
-                          : properties.Title;
-
-                      artist.Text = properties.Artist;
-                  }
-                  catch
-                  {
-                      if (!IsDisposed)
-                          artist.Text = "Не удалось получить данные трека";
-                  }
-                  finally
-                  {
-                      updating = false;
-                  }
-              }
-
-              private async Task MediaAction(int action)
-              {
-                  try
-                  {
-                      var session = manager?.GetCurrentSession();
-                      if (session == null) return;
-
-                      switch (action)
-                      {
-                          case 0:
-                              await session.TrySkipPreviousAsync();
-                              break;
-                          case 1:
-                              await session.TryTogglePlayPauseAsync();
-                              break;
-                          case 2:
-                              await session.TrySkipNextAsync();
-                              break;
-                      }
-
-                      await UpdateMedia();
-                  }
-                  catch
-                  {
-                      if (!IsDisposed)
-                          artist.Text = "Команда недоступна";
-                  }
-              }
-
-              private void ExitApp()
-              {
-                  exiting = true;
-                  Storage.Save(settings);
-                  Close();
-              }
-          }
-          '@ | Set-Content src/Program.cs -Encoding utf8
-
-      - name: Publish NEXUS
+      - name: Publish self-contained win-x64
         shell: pwsh
         run: |
-          dotnet publish src/Nexus.csproj `
+          dotnet publish src/Nexus/Nexus.csproj `
             -c Release `
             -r win-x64 `
             --self-contained true `
@@ -678,18 +68,30 @@ jobs:
             -o publish
 
           if ($LASTEXITCODE -ne 0) {
-              throw "NEXUS compilation failed"
+            throw "NEXUS compilation failed"
           }
+
+          if (!(Test-Path publish/Nexus.exe)) {
+            throw "Nexus.exe was not produced"
+          }
+
+          # Marker that switches the app to portable settings mode.
+          Set-Content -Path publish/portable.flag -Value "portable" -Encoding utf8
 
       - name: Create portable archive
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path output | Out-Null
 
+          # Compress-Archive throws on failure; verify the output exists.
           Compress-Archive `
             -Path publish/* `
             -DestinationPath output/Nexus-Portable.zip `
             -Force
+
+          if (!(Test-Path output/Nexus-Portable.zip)) {
+            throw "Nexus-Portable.zip was not produced"
+          }
 
       - name: Prepare Inno Setup
         shell: pwsh
@@ -697,15 +99,15 @@ jobs:
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 
           if (!(Test-Path $compiler)) {
-              choco install innosetup -y --no-progress
+            choco install innosetup -y --no-progress
 
-              if ($LASTEXITCODE -ne 0) {
-                  throw "Inno Setup installation failed"
-              }
+            if ($LASTEXITCODE -ne 0) {
+              throw "Inno Setup installation failed"
+            }
           }
 
           if (!(Test-Path $compiler)) {
-              throw "Inno Setup compiler not found"
+            throw "Inno Setup compiler not found"
           }
 
           "INNO_COMPILER=$compiler" |
@@ -714,62 +116,14 @@ jobs:
       - name: Create installer
         shell: pwsh
         run: |
-          @'
-          [Setup]
-          AppId={{AF9839C7-9B3C-49E9-AB74-26F434F9A651}
-          AppName=NEXUS Desktop
-          AppVersion=0.1.0
-          AppPublisher=PONCHICK10
-          AppPublisherURL=https://github.com/PONCHICK10/Nexus-Desktop
-          AppSupportURL=https://github.com/PONCHICK10/Nexus-Desktop/issues
-          DefaultDirName={localappdata}\Programs\NexusDesktop
-          DefaultGroupName=NEXUS Desktop
-          DisableProgramGroupPage=yes
-          OutputDir=output
-          OutputBaseFilename=Nexus-Setup
-          Compression=lzma2
-          SolidCompression=yes
-          WizardStyle=modern
-          PrivilegesRequired=lowest
-          ArchitecturesAllowed=x64compatible
-          UninstallDisplayIcon={app}\Nexus.exe
-          CloseApplications=yes
-
-          [Languages]
-          Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
-          Name: "english"; MessagesFile: "compiler:Default.isl"
-
-          [Tasks]
-          Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"
-          Name: "startup"; Description: "Запускать NEXUS вместе с Windows"; Flags: unchecked
-
-          [Files]
-          Source: "publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-
-          [Icons]
-          Name: "{userprograms}\NEXUS Desktop"; Filename: "{app}\Nexus.exe"
-          Name: "{userdesktop}\NEXUS Desktop"; Filename: "{app}\Nexus.exe"; Tasks: desktopicon
-
-          [Registry]
-          Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "NexusDesktop"; ValueData: """{app}\Nexus.exe"" --tray"; Tasks: startup; Flags: uninsdeletevalue
-
-          [Run]
-          Filename: "{app}\Nexus.exe"; Description: "Запустить NEXUS Desktop"; Flags: nowait postinstall skipifsilent
-
-          [Code]
-          procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-          begin
-            if CurUninstallStep = usPostUninstall then
-              RegDeleteValue(HKCU,
-                'Software\Microsoft\Windows\CurrentVersion\Run',
-                'NexusDesktop');
-          end;
-          '@ | Set-Content Nexus.iss -Encoding utf8BOM
-
-          & $env:INNO_COMPILER Nexus.iss
+          & $env:INNO_COMPILER installer\Nexus.iss
 
           if ($LASTEXITCODE -ne 0) {
-              throw "Installer compilation failed"
+            throw "Installer compilation failed"
+          }
+
+          if (!(Test-Path output/Nexus-Setup.exe)) {
+            throw "Nexus-Setup.exe was not produced"
           }
 
       - name: Generate checksums
@@ -784,26 +138,33 @@ jobs:
       - name: Save build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: NEXUS-Desktop-v0.1.0
+          name: NEXUS-Desktop-v0.2.2
           path: output/*
           if-no-files-found: error
 
-      - name: Publish GitHub Release
+      - name: Publish pre-release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v0.1.0-alpha.${{ github.run_number }}.${{ github.run_attempt }}"
+          $tag = "v0.2.2-alpha.${{ github.run_number }}.${{ github.run_attempt }}"
+
+          gh release view $tag 2>&1 | Out-Null
+
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists - skipping publish."
+            exit 0
+          }
 
           gh release create $tag `
             output/Nexus-Setup.exe `
             output/Nexus-Portable.zip `
             output/SHA256SUMS.txt `
             --target "${{ github.sha }}" `
-            --title "NEXUS Desktop v0.1.0 Alpha" `
-            --notes "Первая тестовая версия NEXUS Desktop. Часы, медиаплеер, системный трей и автозапуск." `
+            --title "NEXUS Desktop v0.2.2 Critical Fix & Personalization (alpha)" `
+            --notes "Обновление 0.2.2 Critical Fix & Personalization: независимый и изолированный сбор данных виджета Система (CPU/RAM/GPU/температуры/диск/сеть), безопасный порядок запуска с окном восстановления и безопасным режимом, кликабельность мини-плеера (ненулевой альфа интерактивных областей + тест кликабельности), полноценная монохромная тема Minimal, графический ColorPicker и расширенная диагностика (--diagnostics). Устанавливается поверх 0.2.1 с сохранением настроек." `
             --prerelease
 
           if ($LASTEXITCODE -ne 0) {
-              throw "Release publishing failed"
+            throw "Release publishing failed"
           }
