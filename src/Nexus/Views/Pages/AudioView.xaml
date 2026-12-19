@@ -1,0 +1,227 @@
+<UserControl x:Class="NexusDesktop.Views.AudioView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,22,28,28">
+        <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+            <TextBlock Text="{Binding Heading}" Style="{StaticResource Text.Header}"/>
+            <TextBlock Text="{Binding Subheading}" Style="{StaticResource Text.Sub}"
+                       Margin="0,6,0,20"/>
+
+            <!-- Current output -->
+            <Border Style="{StaticResource Card}" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="ТЕКУЩЕЕ УСТРОЙСТВО ВЫВОДА" FontSize="10.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource Brush.Accent}"/>
+                    <TextBlock Text="{Binding DefaultDeviceName}"
+                               FontSize="19"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource Brush.Text}"
+                               Margin="0,10,0,16"/>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0"
+                                Style="{StaticResource Button.Primary}"
+                                Command="{Binding SwitchAB}"
+                                Content="Переключить A / B"/>
+
+                        <Button Grid.Column="2"
+                                Style="{StaticResource Button.Base}"
+                                Command="{Binding Refresh}"
+                                Content="Обновить список"/>
+
+                        <Button Grid.Column="4"
+                                Style="{StaticResource Button.Base}"
+                                Content="Звук вкл / выкл"
+                                Click="OnToggleMute"/>
+                    </Grid>
+
+                    <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="48"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Громкость"
+                                   Style="{StaticResource Text.Caption}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,12,0"/>
+                        <Slider Grid.Column="1"
+                                Style="{StaticResource Slider.Dark}"
+                                Minimum="0" Maximum="100"
+                                Value="{Binding Volume, Mode=TwoWay}"/>
+                        <TextBlock Grid.Column="2"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Brush.Text}"
+                                   FontSize="12">
+                            <Run Text="{Binding Volume, Mode=OneWay, StringFormat={}{0:0}%}"/>
+                        </TextBlock>
+                    </Grid>
+
+                    <TextBlock Text="{Binding MicNote}"
+                               Style="{StaticResource Text.Caption}"
+                               Margin="0,14,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- A / B assignment -->
+            <Border Style="{StaticResource Card}" Padding="20" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="БЫСТРОЕ ПЕРЕКЛЮЧЕНИЕ" FontSize="10.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource Brush.Accent}"/>
+
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0"
+                                Background="{DynamicResource Brush.ControlBg}"
+                                CornerRadius="12" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="УСТРОЙСТВО A" FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Brush.Accent}"/>
+                                <TextBlock Text="{Binding DeviceAName}"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Brush.Text}"
+                                           Margin="0,6,0,0"
+                                           TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding DeviceAId}"
+                                           FontSize="9.5"
+                                           Foreground="{DynamicResource Brush.TextDisabled}"
+                                           TextTrimming="CharacterEllipsis"
+                                           Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2"
+                                Background="{DynamicResource Brush.ControlBg}"
+                                CornerRadius="12" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="УСТРОЙСТВО B" FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Brush.Accent}"/>
+                                <TextBlock Text="{Binding DeviceBName}"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Brush.Text}"
+                                           Margin="0,6,0,0"
+                                           TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding DeviceBId}"
+                                           FontSize="9.5"
+                                           Foreground="{DynamicResource Brush.TextDisabled}"
+                                           TextTrimming="CharacterEllipsis"
+                                           Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Device list -->
+            <Border Style="{StaticResource Card}" Padding="20" Margin="0,16,0,0">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="ВСЕ УСТРОЙСТВА ВОСПРОИЗВЕДЕНИЯ"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Brush.Accent}"/>
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="Иконка в трее"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource Brush.TextSecondary}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"/>
+                            <ToggleButton Style="{StaticResource Toggle.Switch}"
+                                          IsChecked="{Binding TrayIconEnabled,
+                                              Mode=TwoWay}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <ScrollViewer MaxHeight="320"
+                                  VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Devices}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource Brush.ControlBg}"
+                                            CornerRadius="10"
+                                            Padding="14,12"
+                                            Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0"
+                                                        VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}"
+                                                           FontSize="13.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource Brush.Text}"
+                                                           TextWrapping="Wrap"/>
+                                                <TextBlock FontSize="10.5"
+                                                           Foreground="{DynamicResource Brush.TextDisabled}"
+                                                           Margin="0,3,0,0">
+                                                    <Run Text="id: "/>
+                                                    <Run Text="{Binding Id, Mode=OneWay}"/>
+                                                </TextBlock>
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="1"
+                                                        Orientation="Horizontal"
+                                                        VerticalAlignment="Center">
+                                                <Button Content="A"
+                                                        Style="{StaticResource Button.Ghost}"
+                                                        Padding="12,0"
+                                                        Margin="0,0,6,0"
+                                                        ToolTip="Назначить устройством A"
+                                                        Click="OnAssignA"/>
+                                                <Button Content="B"
+                                                        Style="{StaticResource Button.Ghost}"
+                                                        Padding="12,0"
+                                                        Margin="0,0,6,0"
+                                                        ToolTip="Назначить устройством B"
+                                                        Click="OnAssignB"/>
+                                                <Button Content="Выбрать"
+                                                        Style="{StaticResource Button.Base}"
+                                                        Padding="14,0"
+                                                        Click="OnSelectDevice"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <Grid Margin="0,16,0,0">
+                <TextBlock Text="Уведомления при переключении"
+                           FontSize="13.5"
+                           Foreground="{DynamicResource Brush.Text}"
+                           VerticalAlignment="Center"/>
+                <ToggleButton Style="{StaticResource Toggle.Switch}"
+                              HorizontalAlignment="Right"
+                              IsChecked="{Binding SwitchToastEnabled, Mode=TwoWay}"/>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

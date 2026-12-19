@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Nexus</AssemblyName>
+    <RootNamespace>NexusDesktop</RootNamespace>
+    <Version>0.2.0</Version>
+    <AssemblyVersion>0.2.0.0</AssemblyVersion>
+    <FileVersion>0.2.0.0</FileVersion>
+    <Product>NEXUS Desktop</Product>
+    <Company>PONCHICK10</Company>
+    <AssemblyTitle>NEXUS Desktop</AssemblyTitle>
+    <ApplicationIcon>Assets\Nexus.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Nexus.ico" />
+    <Resource Include="Assets\Logo.png" />
+    <Resource Include="Assets\LogoSmall.png" />
+    <Resource Include="Assets\IconHeadphones.ico" />
+    <Resource Include="Assets\IconSpeaker.ico" />
+    <Resource Include="Assets\IconAudioNeutral.ico" />
+  </ItemGroup>
+
+</Project>
