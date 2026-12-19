@@ -214,10 +214,7 @@ public class ProfileTests
             Name = "Музыка"
         });
 
-        var json = System.Text.Json.JsonSerializer.Serialize(profile,
-            JsonDefaults.Options);
-        var copy = System.Text.Json.JsonSerializer
-            .Deserialize<ProfileModel>(json, JsonDefaults.Options)!;
+        var copy = profile.Clone();
 
         Assert.Equal("Тест", copy.Name);
         Assert.Single(copy.Widgets);

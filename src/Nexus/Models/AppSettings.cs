@@ -244,6 +244,19 @@ public class ProfileModel
     public List<WidgetInstance> Widgets { get; set; } = new();
     public ThemeSettings? Theme { get; set; }
     public MiniPlayerSettings? MiniPlayer { get; set; }
+
+    /// <summary>Deep copy; widget ids are regenerated.</summary>
+    public ProfileModel Clone()
+    {
+        var json = JsonSerializer.Serialize(this, JsonDefaults.Options);
+        var copy = JsonSerializer.Deserialize<ProfileModel>(json,
+            JsonDefaults.Options) ?? new ProfileModel { Name = Name };
+
+        foreach (var widget in copy.Widgets)
+            widget.Id = Guid.NewGuid().ToString("N");
+
+        return copy;
+    }
     public bool WidgetsVisible { get; set; } = true;
 
     public static List<ProfileModel> CreateDefaults() => new()

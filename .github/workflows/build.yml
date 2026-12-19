@@ -41,7 +41,12 @@ jobs:
                 $_ -match "error CS" -or
                 $_ -match "^\s*Failed\s" -or
                 $_ -match "Failed!" -or
-                $_ -match "Assert\."
+                $_ -match "Assert\." -or
+                $_ -match "^\s*Expected:" -or
+                $_ -match "^\s*Actual:" -or
+                $_ -match "Error Message" -or
+                $_ -match "^\s+System\.[\w.]*Exception" -or
+                $_ -match "^\s+Message:"
               } |
               ForEach-Object { "::error tests::$_" }
 
