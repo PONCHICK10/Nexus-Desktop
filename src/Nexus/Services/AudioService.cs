@@ -489,8 +489,9 @@ public sealed class AudioService : IDisposable
 
                 // AUDIO_VOLUME_NOTIFICATION_DATA:
                 // GUID(16) DWORD channel(4) float volume(4) DWORD flags(4)
-                float volume = System.Runtime.InteropServices.Marshal
-                    .ReadSingle(notifyData, 20);
+                float volume = BitConverter.Int32BitsToSingle(
+                    System.Runtime.InteropServices.Marshal.ReadInt32(
+                        notifyData, 20));
                 int flags = System.Runtime.InteropServices.Marshal
                     .ReadInt32(notifyData, 24);
                 bool muted = (flags & 1) != 0;

@@ -458,8 +458,8 @@ public sealed class MediaService : IDisposable
                 ? TimeSpan.Zero
                 : position > duration ? duration : position;
 
-            await session.TryChangePlaybackPositionAsync(
-                target.TotalSeconds);
+            // WinRT expects position in 100-nanosecond units (ticks).
+            await session.TryChangePlaybackPositionAsync(target.Ticks);
             await UpdateAsync();
         }
         catch { }
