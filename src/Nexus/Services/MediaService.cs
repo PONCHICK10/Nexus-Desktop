@@ -103,14 +103,14 @@ public sealed class MediaService : IDisposable
 
     private void OnPlaybackInfoChanged(
         GlobalSystemMediaTransportControlsSession sender,
-        GlobalSystemMediaTransportControlsSessionPlaybackInfoChangedEventArgs args)
+        PlaybackInfoChangedEventArgs args)
     {
         _ = UpdateAsync();
     }
 
     private void OnTimelineChanged(
         GlobalSystemMediaTransportControlsSession sender,
-        GlobalSystemMediaTransportControlsSessionTimelinePropertiesChangedEventArgs args)
+        TimelinePropertiesChangedEventArgs args)
     {
         Publish(snapshot =>
         {
