@@ -165,6 +165,9 @@ public partial class TaskbarOverlayWindow : Window
     // Positioning
     // ------------------------------------------------------------------
 
+    /// <summary>Game mode toggling hook: re-evaluates visibility.</summary>
+    public void SetGameMode(bool active) => UpdateVisibility();
+
     public void RefreshSettings()
     {
         UpdateContent();

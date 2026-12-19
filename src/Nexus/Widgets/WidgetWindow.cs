@@ -312,7 +312,8 @@ public sealed class WidgetWindow : Window
             return;
 
         _dragging = true;
-        _dragStartCursor = Mouse.Position;
+        Native.GetCursorPos(out var startPoint);
+        _dragStartCursor = new Point(startPoint.X, startPoint.Y);
         _dragStartPos = new Point(Left, Top);
         CaptureMouse();
         e.Handled = true;
@@ -325,8 +326,9 @@ public sealed class WidgetWindow : Window
         double dpi = PresentationSource.FromVisual(this)?.CompositionTarget
             ?.TransformFromDevice.M11 ?? 1.0;
 
-        double dx = (Mouse.Position.X - _dragStartCursor.X) / dpi;
-        double dy = (Mouse.Position.Y - _dragStartCursor.Y) / dpi;
+        Native.GetCursorPos(out var current);
+        double dx = (current.X - _dragStartCursor.X) / dpi;
+        double dy = (current.Y - _dragStartCursor.Y) / dpi;
 
         double nx = _dragStartPos.X + dx;
         double ny = _dragStartPos.Y + dy;

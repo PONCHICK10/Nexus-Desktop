@@ -5,6 +5,8 @@ using System.Windows.Media;
 using NexusDesktop.Models;
 using NexusDesktop.ViewModels;
 
+using NexusDesktop.Services;
+
 namespace NexusDesktop.Widgets;
 
 public class NetworkWidgetViewModel : WidgetViewModelBase

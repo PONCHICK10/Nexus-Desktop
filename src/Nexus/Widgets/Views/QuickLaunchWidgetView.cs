@@ -144,7 +144,7 @@ public class QuickLaunchWidgetViewModel : WidgetViewModelBase
 
             if (File.Exists(path))
             {
-                var icon = Icon.ExtractAssociatedIcon(path);
+                var icon = System.Drawing.Icon.ExtractAssociatedIcon(path);
                 if (icon is not null)
                 {
                     var handle = icon.Handle;
