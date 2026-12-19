@@ -83,13 +83,14 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path output | Out-Null
 
+          # Compress-Archive throws on failure; verify the output exists.
           Compress-Archive `
             -Path publish/* `
             -DestinationPath output/Nexus-Portable.zip `
             -Force
 
-          if ($LASTEXITCODE -ne 0) {
-            throw "Portable archive creation failed"
+          if (!(Test-Path output/Nexus-Portable.zip)) {
+            throw "Nexus-Portable.zip was not produced"
           }
 
       - name: Prepare Inno Setup
