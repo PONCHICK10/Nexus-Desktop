@@ -121,7 +121,8 @@
                             </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bg" Property="Opacity" Value="0.85"/>
+                            <Setter TargetName="Bg" Property="Background"
+                                    Value="{DynamicResource Brush.ControlPressed}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource Brush.TextDisabled}"/>
@@ -134,6 +135,7 @@
     </Style>
 
     <Style x:Key="Button.Primary" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -141,7 +143,7 @@
                             Background="{DynamicResource Brush.Accent}"
                             CornerRadius="{DynamicResource CornerRadius.Button}">
                         <Grid>
-                            <Border x:Name="Hover" Background="{DynamicResource Brush.Accent2}"
+                            <Border x:Name="Hover" Background="{DynamicResource Brush.AccentHover}"
                                     CornerRadius="{DynamicResource CornerRadius.Button}" Opacity="0"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}"/>
@@ -315,12 +317,13 @@
 
     <Style x:Key="Button.Media.Accent" TargetType="Button" BasedOn="{StaticResource Button.Media}">
         <Setter Property="Background" Value="{DynamicResource Brush.Accent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bg" Background="{DynamicResource Brush.Accent}" CornerRadius="22">
                         <Grid>
-                            <Border x:Name="Hover" Background="{DynamicResource Brush.Accent2}"
+                            <Border x:Name="Hover" Background="{DynamicResource Brush.AccentHover}"
                                     CornerRadius="22" Opacity="0"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
@@ -419,14 +422,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Grid>
-                        <Border x:Name="Track" Background="{DynamicResource Brush.ControlBg}"
+                        <Border x:Name="Track" Background="{DynamicResource Brush.ToggleBackground}"
                                 CornerRadius="12" Height="24" Width="44"
                                 BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"/>
                         <Thumb x:Name="Thumb" Width="18" Height="18" HorizontalAlignment="Left"
                                Margin="3,0,0,0" Focusable="False">
                             <Thumb.Template>
                                 <ControlTemplate TargetType="Thumb">
-                                    <Ellipse Fill="{DynamicResource Brush.Text}"/>
+                                    <Ellipse Fill="{DynamicResource Brush.ToggleThumb}"/>
                                 </ControlTemplate>
                             </Thumb.Template>
                         </Thumb>
@@ -471,11 +474,11 @@
                         <Track x:Name="PART_Track">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Command="Slider.DecreaseLarge" Focusable="False"
-                                              Background="{DynamicResource Brush.Accent}"
+                                              Background="{DynamicResource Brush.SliderProgress}"
                                               BorderThickness="0">
                                     <RepeatButton.Template>
                                         <ControlTemplate TargetType="RepeatButton">
-                                            <Border Background="{DynamicResource Brush.Accent}"
+                                            <Border Background="{DynamicResource Brush.SliderProgress}"
                                                     CornerRadius="2" Height="4"
                                                     VerticalAlignment="Center"/>
                                         </ControlTemplate>
@@ -487,7 +490,7 @@
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
                                             <Ellipse Width="14" Height="14"
-                                                     Fill="{DynamicResource Brush.Accent}"
+                                                     Fill="{DynamicResource Brush.SliderThumb}"
                                                      Stroke="{DynamicResource Brush.Text}"
                                                      StrokeThickness="0"/>
                                         </ControlTemplate>
@@ -529,7 +532,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.FocusBorder}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5"/>

@@ -29,6 +29,7 @@ public sealed class TrayService : IDisposable
     public Action<string>? ApplyProfileRequested;
     public Action? OpenAudioPageRequested;
     public Action<string>? SwitchDeviceRequested;
+    public Action? EndInteractionRequested;
 
     public void Initialize(AudioSettings audioSettings,
         IReadOnlyList<ProfileModel> profiles, string activeProfile)
@@ -76,6 +77,10 @@ public sealed class TrayService : IDisposable
 
         menu.Items.Add("Показать / скрыть мини-плеер", null,
             (_, _) => ToggleMiniPlayerRequested?.Invoke());
+
+        // Аварийная команда: залипшее перетаскивание/изменение размера.
+        menu.Items.Add("Завершить перемещение мыши", null,
+            (_, _) => EndInteractionRequested?.Invoke());
 
         menu.Items.Add("Переключить аудиоустройство", null,
             (_, _) => SwitchAudioRequested?.Invoke());

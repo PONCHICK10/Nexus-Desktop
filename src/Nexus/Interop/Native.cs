@@ -136,6 +136,20 @@ internal static class Native
 
     public const int SW_MINIMIZE = 6;
     public const int SW_RESTORE = 9;
+    public const int SW_SHOWNOACTIVATE = 4;
+
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(IntPtr hwnd);
+
+    /// <summary>Класс окна строкой (пустая строка при ошибке).</summary>
+    public static string GetWindowClassName(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return "";
+        var sb = new System.Text.StringBuilder(256);
+        return GetClassName(hwnd, sb, sb.Capacity) == 0
+            ? ""
+            : sb.ToString();
+    }
 
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(IntPtr hwnd);

@@ -35,6 +35,45 @@ public partial class TaskbarOverlayWindow : Window
     private Storyboard? _marquee;
     private PlayerPopupWindow? _popup;
 
+    /// <summary>Режим предпросмотра тестового плеера (без медиасессии).</summary>
+    public static bool PreviewMode { get; private set; }
+
+    /// <summary>Последняя причина скрытия/показа (для диагностики).</summary>
+    public string LastHideReason { get; private set; } = "окно ещё не создавалось";
+
+    /// <summary>Последний рассчитанный rect (физ px) — для диагностики.</summary>
+    public (double X, double Y, double W, double H)? LastLayout => _lastLayout;
+
+    /// <summary>Создано ли окно (handle получен) — для диагностики.</summary>
+    public bool HasWindowHandle => _hwnd != IntPtr.Zero;
+
+    /// <summary>
+    /// Включить/выключить предпросмотр тестового плеера: явно
+    /// обозначенные условные данные, кнопки кликабельны без сессии.
+    /// </summary>
+    public static void SetPreviewMode(bool enabled)
+    {
+        PreviewMode = enabled;
+        DiagnosticLog.Info("MiniPlayer", enabled
+            ? "Включён режим предпросмотра тестового плеера"
+            : "Режим предпросмотра выключен");
+
+        var overlay = App.Overlay;
+        if (overlay is null)
+        {
+            // Окно ещё не создавалось (плеер был выключен) — создаём
+            // для предпросмотра.
+            if (enabled) App.RestartMiniPlayer();
+            return;
+        }
+
+        overlay.Dispatcher.BeginInvoke(() =>
+        {
+            overlay.UpdateContent();
+            overlay.UpdateVisibility();
+        });
+    }
+
     public TaskbarOverlayWindow()
     {
         InitializeComponent();
@@ -183,6 +222,12 @@ public partial class TaskbarOverlayWindow : Window
 
     private void UpdateContent()
     {
+        if (PreviewMode)
+        {
+            ApplySnapshot(App.Media?.Current ?? new MediaSnapshot());
+            return;
+        }
+
         if (App.Media is not null)
             ApplySnapshot(App.Media.Current);
         else
@@ -221,10 +266,11 @@ public partial class TaskbarOverlayWindow : Window
             info, trayLeft,
             settings.OffsetX, settings.OffsetY,
             settings.Width, settings.Height,
-            dpiScale, settings.CompactMode);
+            settings.CompactMode);
 
         if (layout is null)
         {
+            LastHideReason = "недостаточно места на панели задач";
             Hide();
             return;
         }
@@ -245,42 +291,71 @@ public partial class TaskbarOverlayWindow : Window
         if (_popup is { IsVisible: true }) return;
 
         var settings = App.Settings.Current.MiniPlayer;
-        bool show = settings.Enabled && !App.GameModeActive;
+        bool preview = PreviewMode;
+        bool show = preview || (settings.Enabled && !App.GameModeActive);
+        string reason = preview
+            ? "предпросмотр тестового плеера"
+            : "показано";
 
         var media = App.Media?.Current;
 
-        if (show && settings.HideWhenNoMusic &&
+        if (!preview && show && settings.HideWhenNoMusic &&
             (media is null || !media.HasSession))
+        {
             show = false;
+            reason = "нет медиасессии («скрывать без музыки»)";
+        }
 
-        if (show && settings.HideAfterPauseSeconds > 0 &&
+        if (!preview && show && settings.HideAfterPauseSeconds > 0 &&
             media is { HasSession: true, IsPlaying: false })
         {
             _pausedSince ??= DateTime.UtcNow;
             if ((DateTime.UtcNow - _pausedSince.Value).TotalSeconds >=
                 settings.HideAfterPauseSeconds)
+            {
                 show = false;
+                reason = $"скрыт после паузы ({settings.HideAfterPauseSeconds} с)";
+            }
         }
         else
         {
             _pausedSince = null;
         }
 
-        if (show && Native.IsForegroundFullscreen())
+        if (!preview && show && Native.IsForegroundFullscreen())
+        {
             show = false;
+            reason = "полноэкранное приложение поверх панели задач";
+        }
 
         if (show)
         {
             var info = TaskbarService.GetInfo();
-            if (info.IsEmpty || TaskbarService.IsAutoHideHidden(info))
+            if (info.IsEmpty)
+            {
                 show = false;
+                reason = "панель задач не найдена";
+            }
+            else if (TaskbarService.IsAutoHideHidden(info))
+            {
+                show = false;
+                reason = "панель задач скрыта (auto-hide)";
+            }
         }
+
+        if (!settings.Enabled && !preview)
+            reason = "мини-плеер выключен в настройках";
+        else if (App.GameModeActive && !preview)
+            reason = "режим игры";
 
         if (show && _lastLayout is null)
         {
             Reposition();
             show = _lastLayout is not null;
+            if (!show) reason = "нет места на панели задач";
         }
+
+        LastHideReason = reason;
 
         if (show && !IsVisible) Show();
         else if (!show && IsVisible) Hide();
@@ -321,6 +396,47 @@ public partial class TaskbarOverlayWindow : Window
     {
         _lastSnapshot = snapshot;
         var settings = App.Settings.Current.MiniPlayer;
+
+        // Режим предпросмотра: явно обозначенные условные данные,
+        // кнопки кликабельны без реальной медиасессии.
+        if (PreviewMode)
+        {
+            TitleText.Text = "Тестовый плеер";
+            ArtistText.Text = "Предпросмотр — данные условные";
+
+            ArtistText.Visibility = settings.ShowArtist
+                ? Visibility.Visible : Visibility.Collapsed;
+            CoverBox.Visibility = settings.ShowCover
+                ? Visibility.Visible : Visibility.Collapsed;
+            ButtonsPanel.Visibility = settings.ShowButtons
+                ? Visibility.Visible : Visibility.Collapsed;
+
+            TitleText.FontSize = settings.FontSize;
+            ArtistText.FontSize = Math.Max(9, settings.FontSize - 2);
+            CoverBox.Width = settings.CoverSize;
+            CoverBox.Height = settings.CoverSize;
+
+            PlayButton.Content = "▶";
+            PrevButton.IsEnabled = true;
+            PlayButton.IsEnabled = true;
+            NextButton.IsEnabled = true;
+
+            if (settings.ShowProgress)
+            {
+                ProgressFill.Width = Math.Max(0, 0.5 * ActualWidth);
+                ProgressFill.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                ProgressFill.Width = 0;
+                ProgressFill.Visibility = Visibility.Collapsed;
+            }
+
+            _ = LoadCoverAsync(null);
+            UpdateMarquee(settings);
+            UpdateVisibility();
+            return;
+        }
 
         TitleText.Text = snapshot.HasSession
             ? snapshot.Title : "NEXUS";

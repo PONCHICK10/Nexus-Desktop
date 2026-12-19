@@ -16,7 +16,25 @@ public class TaskbarViewModel : ViewModelBase
             App.RefreshOverlay();
             RaiseAll();
         });
+
+        ToggleTestPreview = new RelayCommand(() =>
+        {
+            NexusDesktop.Views.TaskbarOverlayWindow.SetPreviewMode(
+                !NexusDesktop.Views.TaskbarOverlayWindow.PreviewMode);
+            OnPropertyChanged(nameof(TestPreviewLabel));
+        });
     }
+
+    /// <summary>
+    /// «Показать тестовый плеер»: явно обозначенный предпросмотр —
+    /// проверка позиции, размеров и кликабельности без медиасессии.
+    /// </summary>
+    public RelayCommand ToggleTestPreview { get; }
+
+    public string TestPreviewLabel =>
+        NexusDesktop.Views.TaskbarOverlayWindow.PreviewMode
+            ? "Скрыть тестовый плеер"
+            : "Показать тестовый плеер";
 
     public string Heading => "Панель задач";
     public string Subheading =>

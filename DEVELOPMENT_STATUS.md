@@ -1,13 +1,89 @@
-# DEVELOPMENT_STATUS — NEXUS Desktop 0.2.0 Reborn
+# DEVELOPMENT_STATUS — NEXUS Desktop 0.2.1 Stability
 
-Статус: **этап собран и проверен в GitHub Actions** (run 50489767844,
-коммит 1189978): restore → build (0 ошибок) → тесты xunit (все зелёные) →
-publish win-x64 single-file → Nexus-Portable.zip → Inno Setup →
-SHA256SUMS.txt → артефакты → пре-релиз `v0.2.0-alpha.12.1`
-(релиз 0.1.0 не тронут). В песочнице нет Windows-SDK и NuGet —
-локальная сборка невозможна, верификация только через Actions.
+Статус: **этап 0.2.1 закоммичен, ожидает верификации в GitHub Actions**
+(ветка `arena/9ec01685-nexus-desktop`, PR #1). Все шесть целевых багов
+исправлены в коде; ручные сценарии (MANUAL_TESTS.md) требуют Windows
+и выполняются после сборки пре-релиза `v0.2.1-alpha.<run>.<attempt>`.
+В песочнице нет Windows-SDK и NuGet — локальная сборка невозможна,
+верификация только через Actions (restore → build → test → publish →
+Inno → SHA256SUMS → артефакты → пре-релиз). Релизы 0.1.0 и 0.2.0
+не тронуты.
 
-## Что реализовано
+## 0.2.1: что исправлено (этот этап)
+
+### BUG-004 — глобальные горячие клавиши
+- Причина: `HotkeyService.Initialize()` нигде не вызывался → `_source==null`
+  → `RegisterAll` молча выходил, ни одно сочетание не регистрировалось.
+- Фикс: ленивая инициализация внутри `RegisterAll`, проверка результата
+  `RegisterHotKey` + `GetLastWin32Error` (1409 → конфликт), статусы
+  `HotkeyRegistrationStatus`, лог всех событий (Hotkeys → DiagnosticLog).
+- Файлы: `Services/HotkeyService.cs`, `App.xaml.cs` (лог catch).
+
+### BUG-002/003 — переключение треков и пауза
+- Причины: пустые catch (ошибки невидимы), `_context=SynchronizationContext
+  .Current` мог быть null (обновления не доходили), гейт `WaitAsync(0)`
+  дропывал апдейты, сессия не пинилась после Pause (PickSession
+  перевыбирал каждое событие), bool/исключения Try*-Async не логировались.
+- Фикс: keep-alive сессии (после Pause Play продолжает тот же трек;
+  переключение только если новая реально играет), флаг повтора обновления,
+  Post через WPF Dispatcher, guard устаревших async-результатов, лог
+  результатов команд + `MediaCommandResult`, `GetDiagnostics()`,
+  повтор инициализации до 10×5 с, корректная отписка от событий.
+- Файлы: `Services/MediaService.cs`.
+
+### BUG-001 — мини-плеер
+- Причина: раскладка трактовала настройки как DIP (×DPI), системный шаблон
+  кнопок рисовал непрозрачную капсулу, тестового плеера не было.
+- Фикс: `LayoutMiniPlayer` целиком в физических пикселях (135/340/44),
+  конвертация в DIP только при установке окна; прозрачный шаблон кнопок
+  с hover/pressed/disabled; «Показать тестовый плеер» (условные данные,
+  кликабельность без сессии); `LastHideReason`/`LastLayout` для
+  диагностики.
+- Файлы: `Services/TaskbarService.cs`, `Views/TaskbarOverlayWindow.xaml(.cs)`,
+  `ViewModels/TaskbarViewModel.cs`, `Views/Pages/TaskbarView.xaml`,
+  тесты `LogicTests.cs`.
+
+### BUG-005 — виджеты исчезают после Win+D
+- Фикс: `DesktopWidgetHostService` (таймер 750 мс): foreground
+  Progman/WorkerW + IsIconic(виджет) → SW_SHOWNOACTIVATE + размещение над
+  рабочим столом; обнаружение перезапуска Explorer по панели задач;
+  `RestoreAll()` для диагностики. Shell-логика изолирована, Topmost не
+  применяется ко всем, Win+D не перехватывается.
+- Файлы: `Widgets/DesktopWidgetHostService.cs`, `App.xaml.cs`,
+  `Interop/Native.cs` (IsIconic, SW_SHOWNOACTIVATE, GetWindowClassName).
+
+### BUG-006/007 — залипание drag/resize
+- Фикс: статическая координация `WidgetInteraction` (Idle/Dragging/
+  Resizing, одна операция), идемпотентный `EndInteraction` (без рекурсии
+  через LostMouseCapture), обработчики: LostMouseCapture,
+  PreviewMouseLeftButtonUp, проверка `Mouse.LeftButton` в Move, Escape
+  (возврат исходной позиции/размера), Deactivated, Closing, выход из
+  режима редактирования; порог drag 4 px, clamp за виртуальный экран,
+  проверка результата `CaptureMouse`, аварийная команда в трее.
+- Файлы: `Widgets/WidgetInteraction.cs` (новый),
+  `Widgets/WidgetWindow.cs`, `Widgets/WidgetManager.cs`,
+  `Services/TrayService.cs`, `App.xaml.cs`.
+
+### BUG-008/009 — темы, контрастность
+- Причины: ControlBg ≈ Card (кнопки неотличимы), в шаблонах не было
+  состояний Pressed/SliderProgress/SliderThumb/Toggle/Focus, у Minimal
+  акцент был почти белым (текст на нём не читался).
+- Фикс: 8 новых ключей во всех 7 темах + Custom; Base.xaml переведён на
+  них; Minimal-палитра по ТЗ; все пары проверены по WCAG (текст ≥4.5,
+  границы/компоненты ≥3) — см. `tools/gen_themes.py` (генератор с
+  верификацией) и `tests/ThemeContrastTests.cs`.
+- Файлы: `Themes/*.xaml` (7), `Themes/Base.xaml`,
+  `Services/ThemeService.cs`, `tools/gen_themes.py`.
+
+### Диагностика
+- Новая страница «Диагностика» (МУЗЫКА/ТАСКБАР/ГОРЯЧИЕ/ВИДЖЕТЫ +
+  7 аварийных кнопок + хвост журнала), навигация в «СИСТЕМА».
+- Журнал `Services/DiagnosticLog.cs`: `%LOCALAPPDATA%\NexusDesktop\Logs\`,
+  ротация 5×2 МБ, только служебные данные.
+- Тесты: `ThemeContrastTests`, `DiagnosticLogTests`, раскладка
+  мини-плеера в физ px (`LogicTests`).
+
+## Что реализовано (0.2.0 Reborn)
 
 ### Проект и сборка
 - `src/Nexus/Nexus.csproj`: WPF + WinForms, `net10.0-windows10.0.19041.0`,
@@ -89,9 +165,10 @@ SHA256SUMS.txt → артефакты → пре-релиз `v0.2.0-alpha.12.1`
 - Стиль окон игр определяется по классам/стилям (FSOCK, UnityWndClass,
   SDL_app, UnnamedWindow, Chrome_WidgetWin_1) — 100% покрытие не гарантируется.
 
-## Следующий этап (после зелёного CI)
+## Следующий этап (после зелёного CI 0.2.1)
 
-- Зелёный workflow и пре-релиз; правки по логам CI.
-- Ручная проверка сценариев выше на Windows 10/11.
+- Зелёный workflow и пре-релиз `v0.2.1-alpha.*`; правки по логам CI.
+- Ручная проверка MANUAL_TESTS.md (секции A–E) на Windows 11 —
+  без неё статусы «ИСПРАВЛЕНО В КОДЕ, ТРЕБУЕТ ПРОВЕРКИ НА WINDOWS».
 - Полировка: Live Visual Tree, синхронизация уведомлений о звуке,
   автоматизация правил игрового режима.

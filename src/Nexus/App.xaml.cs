@@ -14,7 +14,7 @@ namespace NexusDesktop;
 
 public partial class App : Application
 {
-    public const string VersionText = "0.2.0 Reborn";
+    public const string VersionText = "0.2.1 Stability";
 
     public static SettingsService Settings { get; private set; } = null!;
     public static MediaService Media { get; private set; } = null!;
@@ -28,6 +28,7 @@ public partial class App : Application
     public static ToastService Toast { get; private set; } = null!;
     public static MainViewModel MainVm { get; private set; } = null!;
     public static TaskbarOverlayWindow? Overlay { get; private set; }
+    public static DesktopWidgetHostService? WidgetHost { get; private set; }
     public static bool GameModeActive { get; private set; }
     public static bool IsExiting { get; private set; }
 
@@ -111,6 +112,9 @@ public partial class App : Application
         Widgets.SettingsRequested += ShowWidgetSettings;
         Widgets.LoadFromSettings();
 
+        // Возврат виджетов на рабочий стол после Win+D / «показать стол».
+        WidgetHost = new DesktopWidgetHostService(Widgets);
+
         try
         {
             Widgets.SetEditMode(Settings.Current.EditMode);
@@ -159,6 +163,35 @@ public partial class App : Application
         Overlay?.RefreshSettings();
     }
 
+    /// <summary>Перезапуск медиа-сервиса (кнопка диагностики).</summary>
+    public static void RestartMediaService()
+    {
+        if (Media is null) return;
+        DiagnosticLog.Info("Media", "Ручной перезапуск медиа-сервиса");
+        Media.RestartInitialization();
+        Toast?.Show("Медиасервис",
+            "Перезапущен: повторное подключение к системным сессиям.");
+    }
+
+    /// <summary>Перезапуск окна мини-плеера (кнопка диагностики).</summary>
+    public static void RestartMiniPlayer()
+    {
+        DiagnosticLog.Info("MiniPlayer",
+            "Ручной перезапуск окна мини-плеера");
+        try
+        {
+            Overlay?.Close();
+        }
+        catch
+        {
+            // Окно уже закрыто.
+        }
+
+        Overlay = new TaskbarOverlayWindow();
+        Overlay.Show();
+        Toast?.Show("Мини-плеер", "Окно мини-плеера пересоздано.");
+    }
+
     public static void RegisterHotkeys()
     {
         if (Hotkeys is null || Settings is null) return;
@@ -170,7 +203,10 @@ public partial class App : Application
         {
             Hotkeys.RegisterAll(Settings.Current.Hotkeys);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Error("Hotkeys", "RegisterAll", ex);
+        }
     }
 
     private static void OnHotkey(string action)
@@ -237,6 +273,16 @@ public partial class App : Application
         Tray.AddWidgetRequested = () => { OpenMain(); Navigate("widgets"); };
         Tray.ToggleWidgetsRequested = () => Widgets.ToggleVisible();
         Tray.ToggleMiniPlayerRequested = () => OnHotkey("miniplayer");
+        Tray.EndInteractionRequested = () =>
+        {
+            var wasActive = WidgetInteraction.State !=
+                WidgetInteractionState.Idle;
+            WidgetInteraction.ForceEnd();
+            Toast?.Show("Перемещение",
+                wasActive
+                    ? "Операция завершена, мышь разблокирована."
+                    : "Активных операций нет.");
+        };
         Tray.SwitchAudioRequested = () => OnHotkey("audio");
         Tray.OpenSettingsRequested = () => { OpenMain(); Navigate("settings"); };
         Tray.OpenAudioPageRequested = () => { OpenMain(); Navigate("audio"); };
@@ -359,6 +405,7 @@ public partial class App : Application
         catch { }
 
         Widgets?.Dispose();
+        WidgetHost?.Dispose();
         Overlay?.Close();
         Tray?.Dispose();
         Hotkeys?.Dispose();

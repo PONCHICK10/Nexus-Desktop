@@ -158,6 +158,11 @@ public sealed class WidgetManager : IDisposable
     {
         if (EditMode == enabled) return;
 
+        // Выход из режима редактирования завершает незавершённые
+        // операции перетаскивания/изменения размера.
+        if (!enabled)
+            WidgetInteraction.ForceEnd();
+
         EditMode = enabled;
         _settings.Current.EditMode = enabled;
 

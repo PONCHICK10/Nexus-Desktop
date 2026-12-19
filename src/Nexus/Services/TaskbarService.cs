@@ -98,22 +98,21 @@ public static class TaskbarService
     }
 
     /// <summary>
-    /// Computes mini-player placement in physical pixels from DIP-based
-    /// settings, keeping it inside the free taskbar area (never over the
-    /// system tray). Returns null when there is not enough room.
+    /// Computes mini-player placement entirely in PHYSICAL pixels:
+    /// settings (offset X/Y, width, height) are physical px measured
+    /// from the actual taskbar bounds (spec: X=135, W=340, H=44 = физ
+    /// пиксели). Returns physical rect; callers convert to WPF DIPs.
+    /// Returns null when there is not enough room.
     /// </summary>
     public static (double X, double Y, double W, double H)? LayoutMiniPlayer(
         TaskbarInfo taskbar, int? trayLeft,
         double offsetX, double offsetY, double width, double height,
-        double dpiScale, bool compact)
+        bool compact)
     {
         if (taskbar.IsEmpty) return null;
 
-        double scale = dpiScale <= 0 ? 1.0 : dpiScale;
-
-        // Settings are in DIPs; taskbar geometry is physical pixels.
-        double w = width * scale;
-        double h = Math.Min(height * scale, taskbar.Height);
+        double w = width;
+        double h = Math.Min(height, taskbar.Height);
 
         double rightLimit = taskbar.Right - 8;
         if (trayLeft is int tl && tl > taskbar.Left)
@@ -129,7 +128,7 @@ public static class TaskbarService
             w = available;
         }
 
-        double x = taskbar.Left + offsetX * scale;
+        double x = taskbar.Left + offsetX;
         if (x < leftLimit)
             x = leftLimit;
         if (x + w > rightLimit)
@@ -137,8 +136,7 @@ public static class TaskbarService
         if (x < leftLimit)
             return null;
 
-        double y = taskbar.Top + (taskbar.Height - h) / 2 +
-                   offsetY * scale;
+        double y = taskbar.Top + (taskbar.Height - h) / 2 + offsetY;
 
         return (x, y, w, h);
     }

@@ -141,6 +141,10 @@
                         <Button Content="Сбросить положение и размеры"
                                 Style="{StaticResource Button.Base}"
                                 Command="{Binding Reset}"/>
+                        <Button Content="{Binding TestPreviewLabel}"
+                                Style="{StaticResource Button.Base}"
+                                Margin="10,0,0,0"
+                                Command="{Binding ToggleTestPreview}"/>
                         <Button Content="Открыть настройки аудио"
                                 Style="{StaticResource Button.Ghost}"
                                 Margin="10,0,0,0"

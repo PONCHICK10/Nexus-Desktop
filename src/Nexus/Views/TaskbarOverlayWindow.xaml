@@ -13,6 +13,43 @@
         SnapsToDevicePixels="True"
         SizeToContent="Manual">
 
+    <Window.Resources>
+        <!-- Прозрачные кнопки без системыного «капсульного» шаблона:
+             обычный стиль WPF рисует непрозрачную подложку, что запрещено
+             для мини-плеера (кликабельность — через HitTest/WM_NCHITTEST). -->
+        <Style x:Key="OverlayControlButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background"
+                                        Value="#26FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background"
+                                        Value="#44FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <!-- Root has no background: transparent pixels pass clicks through
          via WM_NCHITTEST returning HTTRANSPARENT. -->
     <Grid x:Name="Root">
@@ -78,33 +115,27 @@
                         Margin="8,0,0,0">
                 <Button x:Name="PrevButton"
                         Tag="nexus"
+                        Style="{StaticResource OverlayControlButton}"
                         Width="26" Height="26"
                         Margin="2,0"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Foreground="White"
                         FontSize="10"
                         Content="◀"
                         Cursor="Hand"
                         Click="OnPrevious"/>
                 <Button x:Name="PlayButton"
                         Tag="nexus"
+                        Style="{StaticResource OverlayControlButton}"
                         Width="26" Height="26"
                         Margin="2,0"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Foreground="White"
                         FontSize="10"
                         Content="▶"
                         Cursor="Hand"
                         Click="OnPlayPause"/>
                 <Button x:Name="NextButton"
                         Tag="nexus"
+                        Style="{StaticResource OverlayControlButton}"
                         Width="26" Height="26"
                         Margin="2,0"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Foreground="White"
                         FontSize="10"
                         Content="▶"
                         Cursor="Hand"

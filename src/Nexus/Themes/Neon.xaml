@@ -9,17 +9,25 @@
     <SolidColorBrush x:Key="Brush.CardHover" Color="#1A1A2A"/>
     <SolidColorBrush x:Key="Brush.Accent" Color="#00E5FF"/>
     <SolidColorBrush x:Key="Brush.Accent2" Color="#7C4DFF"/>
+    <SolidColorBrush x:Key="Brush.AccentHover" Color="#33EBFF"/>
+    <SolidColorBrush x:Key="Brush.AccentText" Color="#0A0A12"/>
     <SolidColorBrush x:Key="Brush.Text" Color="#F5F5FF"/>
     <SolidColorBrush x:Key="Brush.TextSecondary" Color="#A0A0C0"/>
     <SolidColorBrush x:Key="Brush.TextDisabled" Color="#66668A"/>
-    <SolidColorBrush x:Key="Brush.Border" Color="#3300E5FF"/>
-    <SolidColorBrush x:Key="Brush.ControlBg" Color="#181826"/>
-    <SolidColorBrush x:Key="Brush.ControlBgHover" Color="#222236"/>
+    <SolidColorBrush x:Key="Brush.Border" Color="#6C00E5FF"/>
+    <SolidColorBrush x:Key="Brush.ControlBg" Color="#2D2D40"/>
+    <SolidColorBrush x:Key="Brush.ControlBgHover" Color="#373750"/>
+    <SolidColorBrush x:Key="Brush.ControlPressed" Color="#414160"/>
     <SolidColorBrush x:Key="Brush.TitleBar" Color="#0A0A12"/>
     <SolidColorBrush x:Key="Brush.Overlay" Color="#E60A0A12"/>
     <SolidColorBrush x:Key="Brush.SliderTrack" Color="#4D00E5FF"/>
-    <SolidColorBrush x:Key="Brush.InputBg" Color="#181826"/>
-    <SolidColorBrush x:Key="Brush.InputBorder" Color="#4000E5FF"/>
+    <SolidColorBrush x:Key="Brush.SliderProgress" Color="#E5E7EB"/>
+    <SolidColorBrush x:Key="Brush.SliderThumb" Color="#E5E7EB"/>
+    <SolidColorBrush x:Key="Brush.InputBg" Color="#2D2D40"/>
+    <SolidColorBrush x:Key="Brush.InputBorder" Color="#7600E5FF"/>
+    <SolidColorBrush x:Key="Brush.ToggleBackground" Color="#6A6A72"/>
+    <SolidColorBrush x:Key="Brush.ToggleThumb" Color="#0A0A12"/>
+    <SolidColorBrush x:Key="Brush.FocusBorder" Color="#00E5FF"/>
     <SolidColorBrush x:Key="Brush.SidebarHover" Color="#161624"/>
     <SolidColorBrush x:Key="Brush.NavActive" Color="#0F2A33"/>
     <SolidColorBrush x:Key="Brush.Danger" Color="#FF4D8D"/>

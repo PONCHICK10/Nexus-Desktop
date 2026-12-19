@@ -139,19 +139,32 @@ public sealed class ThemeService
         Color("Brush.TextDisabled", s.TextDisabled);
 
         // Derived brushes
-        Color("Brush.Border", "#26FFFFFF");
-        Color("Brush.ControlBg", "#26262C");
-        Color("Brush.ControlBgHover", "#33333B");
+        Color("Brush.Border", "#54FFFFFF");
+        Color("Brush.ControlBg", "#303039");
+        Color("Brush.ControlBgHover", "#3A3A46");
+        Color("Brush.ControlPressed", "#454553");
         Color("Brush.TitleBar", s.WindowBackground);
         Color("Brush.Overlay", "#E60D0D10");
         Color("Brush.SliderTrack", "#33FFFFFF");
-        Color("Brush.InputBg", "#26262C");
-        Color("Brush.InputBorder", "#33FFFFFF");
+        Color("Brush.SliderProgress", "#E5E7EB");
+        Color("Brush.SliderThumb", "#E5E7EB");
+        Color("Brush.InputBg", "#303039");
+        Color("Brush.InputBorder", "#5AFFFFFF");
+        Color("Brush.ToggleBackground", "#3A3A46");
         Color("Brush.SidebarHover", "#1E1E24");
         Color("Brush.NavActive", "#2A1512");
         Color("Brush.Danger", "#FF5C52");
         Color("Brush.Success", "#3DDC84");
         Color("Brush.OverlayDim", "#99000000");
+
+        // Цвет текста/бегунка на акценте зависит от яркости акцента,
+        // иначе на светлом акценте белый текст становится нечитаемым.
+        var accentLum = Luminance(s.Accent);
+        var onAccent = accentLum > 0.4 ? "#101010" : "#FFFFFF";
+        Color("Brush.AccentHover", s.Accent2);
+        Color("Brush.AccentText", onAccent);
+        Color("Brush.ToggleThumb", onAccent);
+        Color("Brush.FocusBorder", s.Accent2);
 
         dict["CornerRadius.Window"] = new CornerRadius(s.CornerRadius);
         dict["CornerRadius.Card"] =
@@ -165,6 +178,27 @@ public sealed class ThemeService
         dict["ThemeIsDark"] = IsDark(s.WindowBackground);
 
         return dict;
+    }
+
+    /// <summary>Относительная яркость цвета (WCAG, 0..1).</summary>
+    private static double Luminance(string hex)
+    {
+        try
+        {
+            var c = (Color)ColorConverter.ConvertFromString(hex);
+            static double F(double v)
+            {
+                v /= 255.0;
+                return v <= 0.03928 ? v / 12.92
+                    : Math.Pow((v + 0.055) / 1.055, 2.4);
+            }
+
+            return 0.2126 * F(c.R) + 0.7152 * F(c.G) + 0.0722 * F(c.B);
+        }
+        catch
+        {
+            return 0;
+        }
     }
 
     private static bool IsDark(string hex)

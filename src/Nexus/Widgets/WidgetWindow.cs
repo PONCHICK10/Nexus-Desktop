@@ -24,6 +24,9 @@ public sealed class WidgetWindow : Window
     private const double MinWidgetWidth = 100;
     private const double MinWidgetHeight = 70;
 
+    /// <summary>Порог начала drag (физические пиксели).</summary>
+    private const double DragThresholdPx = 4;
+
     private readonly WidgetManager _manager;
     private readonly Grid _root;
     private readonly Border _frame;
@@ -33,9 +36,17 @@ public sealed class WidgetWindow : Window
     private readonly Border _chrome;
     private TextBlock _chromeTitle;
 
-    private bool _dragging;
+    private bool _dragPending;
+    private bool _dragMoved;
+    private bool _dragCaptured;
+    private bool _dragActivated;
+    private bool _ending;
+    private bool _thumbBlocked;
     private Point _dragStartCursor;
     private Point _dragStartPos;
+    private Point _resizeStartPos;
+    private Size _resizeStartSize;
+    private UIElement? _dragSource;
     private bool _syncing;
 
     private readonly WidgetViewModelBase? _viewModel;
@@ -105,6 +116,20 @@ public sealed class WidgetWindow : Window
 
         LocationChanged += (_, _) => SyncToInstance();
         SizeChanged += (_, _) => SyncToInstance();
+
+        // Escape возвращает исходную позицию; потеря активности или
+        // закрытие окна завершают операцию без «залипания».
+        PreviewKeyDown += OnPreviewKeyDown;
+        Deactivated += (_, _) =>
+        {
+            if (ReferenceEquals(WidgetInteraction.ActiveWindow, this))
+                EndInteraction(true);
+        };
+        Closing += (_, _) =>
+        {
+            if (ReferenceEquals(WidgetInteraction.ActiveWindow, this))
+                EndInteraction(true);
+        };
     }
 
     public WidgetInstance Instance { get; }
@@ -128,9 +153,12 @@ public sealed class WidgetWindow : Window
             Margin = new Thickness(1)
         };
 
+        chrome.Focusable = true; // Escape во время перетаскивания
         chrome.MouseLeftButtonDown += OnDragStart;
         chrome.MouseMove += OnDragMove;
         chrome.MouseLeftButtonUp += OnDragEnd;
+        chrome.PreviewMouseLeftButtonUp += OnDragEnd; // страховка
+        chrome.LostMouseCapture += OnChromeLostCapture;
 
         var grid = new Grid();
 
@@ -260,8 +288,30 @@ public sealed class WidgetWindow : Window
             Opacity = 0.9
         };
 
+        thumb.DragStarted += (_, _) =>
+        {
+            if (Instance.Locked || !_manager.EditMode ||
+                !WidgetInteraction.TryBegin(this,
+                    WidgetInteractionState.Resizing))
+            {
+                _thumbBlocked = true;
+                return;
+            }
+
+            _thumbBlocked = false;
+            _resizeStartPos = new Point(Left, Top);
+            _resizeStartSize = new Size(Width, Height);
+            Activate();
+            thumb.Focus(); // чтобы Escape работал во время resize
+        };
+
         thumb.DragDelta += (_, e) =>
         {
+            if (_thumbBlocked ||
+                WidgetInteraction.State != WidgetInteractionState.Resizing ||
+                !ReferenceEquals(WidgetInteraction.ActiveWindow, this))
+                return;
+
             if (Instance.Locked) return;
 
             double dx = e.HorizontalChange;
@@ -294,7 +344,17 @@ public sealed class WidgetWindow : Window
             SyncToInstance();
         };
 
-        thumb.DragCompleted += (_, _) => _manager.SaveLayout();
+        thumb.DragCompleted += (_, _) =>
+        {
+            if (_thumbBlocked)
+            {
+                _thumbBlocked = false;
+                return;
+            }
+
+            if (ReferenceEquals(WidgetInteraction.ActiveWindow, this))
+                EndInteraction(true);
+        };
         return thumb;
     }
 
@@ -311,48 +371,226 @@ public sealed class WidgetWindow : Window
             is not null)
             return;
 
-        _dragging = true;
+        // Одновременно только одна операция на всё приложение.
+        if (!WidgetInteraction.TryBegin(this,
+                WidgetInteractionState.Dragging))
+            return;
+
+        _dragPending = true;
+        _dragMoved = false;
+        _dragCaptured = false;
+        _dragActivated = false;
+        _dragSource = sender as UIElement ?? _chrome;
+
         Native.GetCursorPos(out var startPoint);
         _dragStartCursor = new Point(startPoint.X, startPoint.Y);
         _dragStartPos = new Point(Left, Top);
-        CaptureMouse();
+
+        if (_dragSource.CaptureMouse())
+        {
+            _dragCaptured = true;
+            WidgetInteraction.ReportCapture(true);
+        }
+        else
+        {
+            DiagnosticLog.Warn("Widgets",
+                $"«{Instance.Name}»: захват мыши не удался — drag отменён");
+            WidgetInteraction.End(this, false);
+            return;
+        }
+
         e.Handled = true;
     }
 
     private void OnDragMove(object sender, MouseEventArgs e)
     {
-        if (!_dragging) return;
+        if (WidgetInteraction.State != WidgetInteractionState.Dragging ||
+            !ReferenceEquals(WidgetInteraction.ActiveWindow, this))
+            return;
 
-        double dpi = PresentationSource.FromVisual(this)?.CompositionTarget
-            ?.TransformFromDevice.M11 ?? 1.0;
-
-        Native.GetCursorPos(out var current);
-        double dx = (current.X - _dragStartCursor.X) / dpi;
-        double dy = (current.Y - _dragStartCursor.Y) / dpi;
-
-        double nx = _dragStartPos.X + dx;
-        double ny = _dragStartPos.Y + dy;
-
-        var grid = _manager.SnapGrid;
-        if (grid > 0 && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        // Кнопку отпустили вне окна — завершаем без зависания.
+        if (Mouse.LeftButton != MouseButtonState.Pressed)
         {
-            nx = GeometryHelper.Snap(nx, grid);
-            ny = GeometryHelper.Snap(ny, grid);
+            EndInteraction(_dragMoved);
+            return;
         }
 
-        Left = nx;
-        Top = ny;
+        try
+        {
+            Native.GetCursorPos(out var current);
+
+            if (_dragPending)
+            {
+                // Порог начала drag: случайный клик не двигает виджет.
+                if (Math.Abs(current.X - _dragStartCursor.X) < DragThresholdPx &&
+                    Math.Abs(current.Y - _dragStartCursor.Y) < DragThresholdPx)
+                    return;
+
+                _dragPending = false;
+                _dragMoved = true;
+
+                // Активируем окно, чтобы работал Escape.
+                Activate();
+                _dragActivated = true;
+                _chrome.Focus();
+            }
+
+            double dpi = PresentationSource.FromVisual(this)?.CompositionTarget
+                ?.TransformFromDevice.M11 ?? 1.0;
+
+            double dx = (current.X - _dragStartCursor.X) / dpi;
+            double dy = (current.Y - _dragStartCursor.Y) / dpi;
+
+            double nx = _dragStartPos.X + dx;
+            double ny = _dragStartPos.Y + dy;
+
+            var grid = _manager.SnapGrid;
+            if (grid > 0 && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+            {
+                nx = GeometryHelper.Snap(nx, grid);
+                ny = GeometryHelper.Snap(ny, grid);
+            }
+
+            // Не даём виджету полностью уйти за пределы виртуального
+            // экрана (все мониторы).
+            var vsLeft = SystemParameters.VirtualScreenLeft;
+            var vsTop = SystemParameters.VirtualScreenTop;
+            var vsRight = vsLeft + SystemParameters.VirtualScreenWidth;
+            var vsBottom = vsTop + SystemParameters.VirtualScreenHeight;
+
+            nx = Math.Min(Math.Max(nx, vsLeft), vsRight - Width);
+            ny = Math.Min(Math.Max(ny, vsTop), vsBottom - Height);
+
+            Left = nx;
+            Top = ny;
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Error("Widgets",
+                $"«{Instance.Name}»: сбой перетаскивания", ex);
+            EndInteraction(false);
+        }
     }
 
     private void OnDragEnd(object sender, MouseButtonEventArgs e)
     {
-        if (!_dragging) return;
+        if (!ReferenceEquals(WidgetInteraction.ActiveWindow, this))
+            return;
 
-        _dragging = false;
-        ReleaseMouseCapture();
-        _manager.SaveLayout();
+        e.Handled = true;
+        EndInteraction(_dragMoved);
+    }
+
+    private void OnChromeLostCapture(object sender, MouseEventArgs e)
+    {
+        // Захват потерян (клик мимо, системное вмешательство, Escape).
+        if (ReferenceEquals(WidgetInteraction.ActiveWindow, this) &&
+            WidgetInteraction.State == WidgetInteractionState.Dragging)
+            EndInteraction(_dragMoved);
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        if (!ReferenceEquals(WidgetInteraction.ActiveWindow, this)) return;
+        CancelInteraction();
         e.Handled = true;
     }
+
+    /// <summary>
+    /// Централизованное завершение операции: сброс состояния, освобождение
+    /// захвата мыши, возврат z-порядка, сохранение. Идемпотентно —
+    /// повторные вызовы (LostMouseCapture во время освобождения и т.п.)
+    /// не приводят к рекурсии.
+    /// </summary>
+    private void EndInteraction(bool saveLayout)
+    {
+        if (_ending) return;
+
+        var wasActive = ReferenceEquals(
+            WidgetInteraction.ActiveWindow, this);
+        if (!wasActive && !_dragCaptured && !_dragPending && !_dragMoved)
+            return;
+
+        _ending = true;
+        try
+        {
+            if (_dragCaptured)
+            {
+                try { _dragSource?.ReleaseMouseCapture(); }
+                catch { /* окно уже закрыто */ }
+                _dragCaptured = false;
+            }
+
+            // Страховка: если захват у другого элемента (Thumb при resize) —
+            // освобождаем глобально, чтобы мышь не «залипла».
+            try
+            {
+                if (Mouse.Captured is not null) Mouse.Capture(null);
+            }
+            catch { /* нет захвата */ }
+
+            WidgetInteraction.ReportCapture(false);
+            _dragPending = false;
+            _dragMoved = false;
+            _dragSource = null;
+
+            if (_dragActivated)
+            {
+                PlaceZOrder();
+                _dragActivated = false;
+            }
+
+            if (saveLayout && _manager is not null)
+                _manager.SaveLayout();
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Error("Widgets",
+                $"«{Instance.Name}»: сбой завершения операции", ex);
+        }
+        finally
+        {
+            _ending = false;
+            WidgetInteraction.Clear(this);
+        }
+    }
+
+    /// <summary>Escape: вернуть исходные позицию/размер и завершить.</summary>
+    private void CancelInteraction()
+    {
+        if (!ReferenceEquals(WidgetInteraction.ActiveWindow, this)) return;
+
+        try
+        {
+            if (WidgetInteraction.State == WidgetInteractionState.Dragging)
+            {
+                Left = _dragStartPos.X;
+                Top = _dragStartPos.Y;
+            }
+            else if (WidgetInteraction.State == WidgetInteractionState.Resizing)
+            {
+                Left = _resizeStartPos.X;
+                Top = _resizeStartPos.Y;
+                Width = _resizeStartSize.Width;
+                Height = _resizeStartSize.Height;
+            }
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Warn("Widgets",
+                $"«{Instance.Name}»: отмена операции: {ex.Message}");
+        }
+
+        EndInteraction(true);
+    }
+
+    /// <summary>Вызывается координатором по завершении операции.</summary>
+    internal void FinishInteraction(bool saveLayout) =>
+        EndInteraction(saveLayout);
+
+    /// <summary>Аварийное завершение операции (кнопка в трее).</summary>
+    public void ForceEndInteraction() => EndInteraction(true);
 
     private static T? FindAncestor<T>(DependencyObject? current)
         where T : DependencyObject

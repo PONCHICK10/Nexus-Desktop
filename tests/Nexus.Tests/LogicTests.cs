@@ -114,7 +114,7 @@ public class TaskbarLayoutTests
             Bar(0, 860, 1440, 900), trayLeft: 1200,
             offsetX: 135, offsetY: 0,
             width: 340, height: 44,
-            dpiScale: 1.0, compact: false);
+            compact: false);
 
         Assert.NotNull(layout);
         Assert.Equal(135, layout!.Value.X, 1);
@@ -130,7 +130,7 @@ public class TaskbarLayoutTests
             Bar(0, 860, 1440, 900), trayLeft: 400,
             offsetX: 135, offsetY: 0,
             width: 340, height: 44,
-            dpiScale: 1.0, compact: false);
+            compact: false);
 
         Assert.NotNull(layout);
         Assert.True(layout!.Value.X >= 0);
@@ -144,24 +144,28 @@ public class TaskbarLayoutTests
             Bar(0, 860, 1440, 900), trayLeft: 220,
             offsetX: 135, offsetY: 0,
             width: 340, height: 44,
-            dpiScale: 1.0, compact: false);
+            compact: false);
 
         Assert.Null(layout);
     }
 
     [Fact]
-    public void LayoutMiniPlayer_HandlesDpiScaling()
+    public void LayoutMiniPlayer_UsesPhysicalPixels()
     {
+        // Спецификация 0.2.1: X=135, W=340, H=44 — физические пиксели
+        // от фактических границ панели задач, без умножения на DPI.
         var layout = TaskbarService.LayoutMiniPlayer(
             Bar(0, 1440, 2304, 1504), trayLeft: null,
             offsetX: 135, offsetY: 0,
             width: 340, height: 44,
-            dpiScale: 1.5, compact: false);
+            compact: false);
 
         Assert.NotNull(layout);
-        // 340 DIP at 150% = 510 physical px, offset 135 DIP = 202.5 px
-        Assert.Equal(510, layout!.Value.W, 1);
-        Assert.Equal(135 * 1.5, layout.Value.X, 1);
+        Assert.Equal(135, layout!.Value.X, 1);
+        Assert.Equal(340, layout.Value.W, 1);
+        Assert.Equal(44, layout.Value.H, 1);
+        // Вертикально по центру 64-пиксельной панели задач
+        Assert.Equal(1450, layout.Value.Y, 1);
     }
 }
 

@@ -28,6 +28,7 @@ public class MainViewModel : ViewModelBase
         Register("profiles", new ProfilesViewModel());
         Register("hotkeys", new HotkeysViewModel());
         Register("settings", new SettingsViewModel());
+        Register("diagnostics", new DiagnosticsViewModel());
         Register("updates", new UpdatesViewModel());
         Register("about", new AboutViewModel());
 
@@ -123,6 +124,9 @@ public static class Navigation
             new("settings", "Настройки",
                 "M12 9.5 a2.5 2.5 0 1 0 0 5 a2.5 2.5 0 0 0 0 -5 M12 2 V5 M12 19 V22 M2 12 H5 M19 12 H22 M4.9 4.9 L7 7 M17 17 L19.1 19.1 M19.1 4.9 L17 7 M7 17 L4.9 19.1",
                 "Автозапуск и резервные копии"),
+            new("diagnostics", "Диагностика",
+                "M3 12 H7 L9 6 L13 18 L15 12 H21 M12 3 V5 M12 19 V21",
+                "Состояние подсистем и журнал"),
             new("updates", "Обновления",
                 "M12 3 V14 M7 10 L12 15 L17 10 M4 20 H20",
                 "Проверка новых версий"),

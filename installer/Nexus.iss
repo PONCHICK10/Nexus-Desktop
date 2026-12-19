@@ -1,8 +1,8 @@
-; NEXUS Desktop 0.2.0 Reborn — Inno Setup script
+; NEXUS Desktop 0.2.1 Stability — Inno Setup script
 ; AppId is kept from 0.1.0 so the new version installs over the old one.
 
 #define MyAppName "NEXUS Desktop"
-#define MyAppVersion "0.2.0"
+#define MyAppVersion "0.2.1"
 #define MyAppPublisher "PONCHICK10"
 #define MyAppURL "https://github.com/PONCHICK10/Nexus-Desktop"
 #define MyAppExeName "Nexus.exe"
@@ -11,7 +11,7 @@
 AppId={{AF9839C7-9B3C-49E9-AB74-26F434F9A651}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppVerName={#MyAppName} {#MyAppVersion} Reborn
+AppVerName={#MyAppName} {#MyAppVersion} Stability
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
