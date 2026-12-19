@@ -14,7 +14,7 @@
     <SolidColorBrush x:Key="Brush.Text" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="Brush.TextSecondary" Color="#A5A5B0"/>
     <SolidColorBrush x:Key="Brush.TextDisabled" Color="#707078"/>
-    <SolidColorBrush x:Key="Brush.Border" Color="#54FFFFFF"/>
+    <SolidColorBrush x:Key="Brush.Border" Color="#55FFFFFF"/>
     <SolidColorBrush x:Key="Brush.ControlBg" Color="#303039"/>
     <SolidColorBrush x:Key="Brush.ControlBgHover" Color="#3A3A46"/>
     <SolidColorBrush x:Key="Brush.ControlPressed" Color="#454553"/>
@@ -24,7 +24,7 @@
     <SolidColorBrush x:Key="Brush.SliderProgress" Color="#E5E7EB"/>
     <SolidColorBrush x:Key="Brush.SliderThumb" Color="#E5E7EB"/>
     <SolidColorBrush x:Key="Brush.InputBg" Color="#303039"/>
-    <SolidColorBrush x:Key="Brush.InputBorder" Color="#5AFFFFFF"/>
+    <SolidColorBrush x:Key="Brush.InputBorder" Color="#5BFFFFFF"/>
     <SolidColorBrush x:Key="Brush.ToggleBackground" Color="#3A3A45"/>
     <SolidColorBrush x:Key="Brush.ToggleThumb" Color="#F4F4F5"/>
     <SolidColorBrush x:Key="Brush.FocusBorder" Color="#FF493F"/>

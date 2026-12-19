@@ -149,7 +149,8 @@ public class ThemeContrastTests
             {
                 var c = Contrast(a, b);
                 if (c + 1e-9 < need)
-                    failures.Add($"{name}: {desc}: {c:F2} < {need}");
+                    failures.Add(
+                        $"Assert. {name}: {desc}: {c:F2} < {need}");
             }
 
             var card = Eff(t, "Brush.Card");
@@ -202,14 +203,16 @@ public class ThemeContrastTests
                 var borderOk = Contrast(border, card) >= 3.0;
                 if (fill < 1.25 && !(borderOk && fill >= 1.05))
                     failures.Add(
-                        $"{name}: ControlBg vs Card: {fill:F2} < 1.25 " +
-                        $"(граница {(borderOk ? "OK" : "<3")})");
+                        $"Assert. {name}: ControlBg vs Card: {fill:F2} " +
+                        $"< 1.25 (граница {(borderOk ? "OK" : "<3")})");
             }
 
             Need("ControlBgHover vs ControlBg", controlH, control, 1.10);
         }
 
+        // Префикс "Assert." на каждой строке — попадает в аннотации CI.
         Assert.True(failures.Count == 0,
-            "Контрастность тем:\n" + string.Join("\n", failures));
+            "Assert. Контрастность тем:\nAssert. " +
+            string.Join("\nAssert. ", failures));
     }
 }

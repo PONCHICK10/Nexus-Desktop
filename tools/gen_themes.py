@@ -226,11 +226,13 @@ def hex_of(rgb, alpha=None):
 
 
 def solve_alpha(base_rgb, backdrop_rgb, need):
-    """Minimal alpha (0..1) so contrast(composite(base, backdrop), backdrop) >= need."""
+    """Minimal alpha with a safety margin: C#-тест округляет композит до
+    целых каналов, поэтому целевое значение берётся с запасом +0.04."""
+    target = need + 0.04
     for i in range(0, 1001):
         a = i / 1000.0
         fg = (base_rgb[0], base_rgb[1], base_rgb[2], round(a * 255))
-        if contrast(composite(fg, backdrop_rgb), backdrop_rgb) >= need:
+        if contrast(composite(fg, backdrop_rgb), backdrop_rgb) >= target:
             return a
     return 1.0
 
