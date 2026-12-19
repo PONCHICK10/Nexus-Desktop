@@ -429,8 +429,23 @@
                                Margin="3,0,0,0" Focusable="False">
                             <Thumb.Template>
                                 <ControlTemplate TargetType="Thumb">
-                                    <Ellipse x:Name="ThumbFill"
-                                             Fill="{DynamicResource Brush.ToggleThumb}"/>
+                                    <!-- Fill меняется через Tag: ThumbFill живёт во
+                                         вложенном namescope и недоступен внешним
+                                         Setter TargetName. -->
+                                    <Ellipse>
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill"
+                                                        Value="{DynamicResource Brush.ToggleThumb}"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="Tag" Value="On">
+                                                        <Setter Property="Fill"
+                                                                Value="{DynamicResource Brush.ToggleThumbChecked}"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
                                 </ControlTemplate>
                             </Thumb.Template>
                         </Thumb>
@@ -441,8 +456,7 @@
                                     Value="{DynamicResource Brush.ToggleChecked}"/>
                             <Setter TargetName="Track" Property="BorderBrush"
                                     Value="{DynamicResource Brush.ToggleChecked}"/>
-                            <Setter TargetName="ThumbFill" Property="Fill"
-                                    Value="{DynamicResource Brush.ToggleThumbChecked}"/>
+                            <Setter TargetName="Thumb" Property="Tag" Value="On"/>
                             <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
                             <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0"/>
                         </Trigger>
