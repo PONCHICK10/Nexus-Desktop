@@ -164,8 +164,9 @@ public partial class App : Application
     /// </summary>
     internal static void ContinueStartup(bool skipWidgets, bool trayMode)
     {
-        Current.Dispatcher.BeginInvoke(() =>
-            Current.ContinueStartupCore(skipWidgets, trayMode));
+        if (Current is not App app) return;
+        app.Dispatcher.BeginInvoke(() =>
+            app.ContinueStartupCore(skipWidgets, trayMode));
     }
 
     private async void ContinueStartupCore(bool skipWidgets, bool trayMode)

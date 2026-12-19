@@ -306,7 +306,7 @@ public class DiagnosticsViewModel : ViewModelBase
         if (settings is null) return;
 
         apply(settings);
-        App.Settings.Save();
+        App.Settings?.Save();
         // Сервис перечитает флаги и перезапустит сбор.
         App.SystemMonitor?.Configure(settings);
 
@@ -543,8 +543,9 @@ public class DiagnosticsViewModel : ViewModelBase
 
         // Тест кликабельности и счётчики (0.2.2 П3).
         sb.AppendLine("Тест кликабельности: " +
-                      (TaskbarOverlayWindow.ClickTestMode ? "ВКЛ" : "выкл"));
-        var counts = TaskbarOverlayWindow.ClickCounts;
+                      (NexusDesktop.Views.TaskbarOverlayWindow.ClickTestMode
+                          ? "ВКЛ" : "выкл"));
+        var counts = NexusDesktop.Views.TaskbarOverlayWindow.ClickCounts;
         sb.Append("Счётчики кликов: " +
                   (counts.Count == 0
                       ? "0 (ещё не считались)"

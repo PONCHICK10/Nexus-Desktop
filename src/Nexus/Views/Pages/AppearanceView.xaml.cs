@@ -39,7 +39,7 @@ public partial class AppearanceView : UserControl
         string fallback = GetFactoryDefault(prop);
 
         var picker = new ColorPickerWindow(current, fallback,
-            live: value => SetColor(vm, prop, value))
+            livePreview: value => SetColor(vm, prop, value))
         {
             Owner = Window.GetWindow(this)
         };
