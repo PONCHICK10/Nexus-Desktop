@@ -741,6 +741,24 @@ public sealed class WidgetWindow : Window
 
     private Color ParseAccent()
     {
+        // Пустой акцент = цвет текущей темы (0.2.2: не наследуем
+        // красный Crimson у новых виджетов).
+        if (string.IsNullOrWhiteSpace(Instance.AccentColor))
+        {
+            try
+            {
+                if (Application.Current?.TryFindResource("Brush.Accent")
+                    is SolidColorBrush themeAccent)
+                    return themeAccent.Color;
+            }
+            catch
+            {
+                // Падаем к fallback ниже.
+            }
+
+            return Color.FromRgb(0xFF, 0x28, 0x1B);
+        }
+
         try
         {
             return (Color)ColorConverter.ConvertFromString(Instance.AccentColor);

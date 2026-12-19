@@ -138,7 +138,7 @@ jobs:
       - name: Save build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: NEXUS-Desktop-v0.2.1
+          name: NEXUS-Desktop-v0.2.2
           path: output/*
           if-no-files-found: error
 
@@ -147,7 +147,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v0.2.1-alpha.${{ github.run_number }}.${{ github.run_attempt }}"
+          $tag = "v0.2.2-alpha.${{ github.run_number }}.${{ github.run_attempt }}"
 
           gh release view $tag 2>&1 | Out-Null
 
@@ -161,8 +161,8 @@ jobs:
             output/Nexus-Portable.zip `
             output/SHA256SUMS.txt `
             --target "${{ github.sha }}" `
-            --title "NEXUS Desktop v0.2.1 Stability (alpha)" `
-            --notes "Обновление 0.2.1 Stability: исправлены глобальные горячие клавиши, переключение треков и пауза (Windows.Media.Control), перетаскивание виджетов, возврат виджетов после Win+D, позиция мини-плеера в физических пикселях, контрастность тем и страница диагностики. Устанавливается поверх 0.2.0." `
+            --title "NEXUS Desktop v0.2.2 Critical Fix & Personalization (alpha)" `
+            --notes "Обновление 0.2.2 Critical Fix & Personalization: независимый и изолированный сбор данных виджета Система (CPU/RAM/GPU/температуры/диск/сеть), безопасный порядок запуска с окном восстановления и безопасным режимом, кликабельность мини-плеера (ненулевой альфа интерактивных областей + тест кликабельности), полноценная монохромная тема Minimal, графический ColorPicker и расширенная диагностика (--diagnostics). Устанавливается поверх 0.2.1 с сохранением настроек." `
             --prerelease
 
           if ($LASTEXITCODE -ne 0) {

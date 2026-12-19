@@ -22,7 +22,12 @@ public class WidgetInstance
     // Appearance
     public string BackgroundColor { get; set; } = "#E6141419";
     public string TextColor { get; set; } = "#FFFFFFFF";
-    public string AccentColor { get; set; } = "#FFFF281B";
+
+    /// <summary>
+    /// Акцент виджета. Пусто = цвет акцента текущей темы (0.2.2:
+    /// новые виджеты не наследуют красный Crimson).
+    /// </summary>
+    public string AccentColor { get; set; } = "";
     public double FontSize { get; set; } = 14;
     public double CornerRadius { get; set; } = 14;
     public double BackgroundOpacity { get; set; } = 1.0;
@@ -36,6 +41,12 @@ public class WidgetInstance
     public bool ClickThrough { get; set; }
     public bool Topmost { get; set; }
     public bool Visible { get; set; } = true;
+
+    /// <summary>
+    /// Виджет отключён в диагностике/режиме восстановления: остаётся
+    /// в настройках, но не создаётся при запуске.
+    /// </summary>
+    public bool Disabled { get; set; }
 
     // Type-specific options (seconds, columns, adapter name, ...)
     public Dictionary<string, JsonElement> Options { get; set; } = new();
@@ -116,6 +127,29 @@ public class AudioSettings
     public string? DeviceBName { get; set; }
     public bool ShowTrayIcon { get; set; } = true;
     public bool SwitchToast { get; set; } = true;
+}
+
+/// <summary>
+/// Параметры независимого сбора системных показателей.
+/// </summary>
+public class SystemMonitorSettings
+{
+    /// <summary>Интервал сбора по умолчанию — 2 секунды.</summary>
+    public int IntervalMs { get; set; } = 2000;
+
+    public bool GpuEnabled { get; set; } = true;
+    public bool TemperatureEnabled { get; set; } = true;
+    public bool DiskEnabled { get; set; } = true;
+    public bool NetworkEnabled { get; set; } = true;
+
+    public void Reset()
+    {
+        IntervalMs = 2000;
+        GpuEnabled = true;
+        TemperatureEnabled = true;
+        DiskEnabled = true;
+        NetworkEnabled = true;
+    }
 }
 
 public class HotkeySettings
@@ -220,6 +254,14 @@ public class AppSettings
     public MiniPlayerSettings MiniPlayer { get; set; } = new();
     public AudioSettings Audio { get; set; } = new();
     public HotkeySettings Hotkeys { get; set; } = new();
+
+    public SystemMonitorSettings SystemMonitor { get; set; } = new();
+
+    /// <summary>История цветов ColorPicker (12 последних).</summary>
+    public List<string> ColorHistory { get; set; } = new();
+
+    /// <summary>Избранные цвета ColorPicker (12).</summary>
+    public List<string> ColorFavorites { get; set; } = new();
 
     public bool AutoStart { get; set; }
     public bool TrayAudioIcon { get; set; } = true;

@@ -193,6 +193,12 @@ public sealed class SettingsService
         settings.Audio ??= new AudioSettings();
         settings.MiniPlayer ??= new MiniPlayerSettings();
         settings.Theme ??= new ThemeSettings();
+        settings.SystemMonitor ??= new SystemMonitorSettings();
+        settings.ColorHistory ??= new List<string>();
+        settings.ColorFavorites ??= new List<string>();
+
+        settings.SystemMonitor.IntervalMs =
+            Math.Clamp(settings.SystemMonitor.IntervalMs, 1000, 60000);
 
         settings.MiniPlayer.Width = Math.Clamp(settings.MiniPlayer.Width, 200, 800);
         settings.MiniPlayer.Height = Math.Clamp(settings.MiniPlayer.Height, 32, 120);
@@ -203,6 +209,19 @@ public sealed class SettingsService
 
         foreach (var widget in settings.Widgets)
         {
+            // Math.Clamp(NaN, …) возвращает NaN — сначала лечим
+            // нефинитные значения, иначе раскладка получает NaN и
+            // падает на layout/measure.
+            if (!double.IsFinite(widget.X)) widget.X = 40;
+            if (!double.IsFinite(widget.Y)) widget.Y = 40;
+            if (!double.IsFinite(widget.Width)) widget.Width = 260;
+            if (!double.IsFinite(widget.Height)) widget.Height = 130;
+            if (!double.IsFinite(widget.Scale)) widget.Scale = 1.0;
+            if (!double.IsFinite(widget.FontSize)) widget.FontSize = 14;
+            if (!double.IsFinite(widget.CornerRadius)) widget.CornerRadius = 14;
+            if (!double.IsFinite(widget.BackgroundOpacity))
+                widget.BackgroundOpacity = 1.0;
+
             widget.Width = Math.Clamp(widget.Width, 80, 1200);
             widget.Height = Math.Clamp(widget.Height, 60, 900);
             widget.Scale = Math.Clamp(widget.Scale, 0.25, 4);

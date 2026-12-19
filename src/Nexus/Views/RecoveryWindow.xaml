@@ -1,0 +1,60 @@
+<Window x:Class="NexusDesktop.Views.RecoveryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NEXUS Desktop — Восстановление"
+        Width="560" SizeToContent="Height" MaxHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="#FF101114" ResizeMode="NoResize">
+    <StackPanel Margin="20">
+        <TextBlock Text="ВОССТАНОВЛЕНИЕ ПРИЛОЖЕНИЯ"
+                   FontSize="10" FontWeight="SemiBold"
+                   Foreground="#FFFF5B5B" Margin="0,0,0,8"/>
+        <TextBlock x:Name="SummaryText"
+                   TextWrapping="Wrap" Foreground="#FFF5F5F5"
+                   FontSize="13" Margin="0,0,0,12"/>
+
+        <Border Background="#FF1B1D21" CornerRadius="8"
+                Padding="12" Margin="0,0,0,16"
+                BorderBrush="#FF30333A" BorderThickness="1">
+            <StackPanel>
+                <TextBlock x:Name="StageText" Foreground="#FFB8BCC5"
+                           FontSize="12" Margin="0,0,0,4"/>
+                <TextBlock x:Name="WidgetText" Foreground="#FFB8BCC5"
+                           FontSize="12" Margin="0,0,0,4"/>
+                <TextBlock x:Name="ErrorText" Foreground="#FFFF7A70"
+                           FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <TextBlock TextWrapping="Wrap" Foreground="#FF8A909A"
+                   FontSize="11.5" Margin="0,0,0,12"
+                   Text="Ни один вариант не удаляет ваши настройки, заметки и оформление. Отключённый виджет остаётся в настройках."/>
+
+        <StackPanel>
+            <Button x:Name="SafeModeButton" Content="Безопасный режим (без виджетов)"
+                    Style="{StaticResource Button.Primary}"
+                    Height="34" Margin="0,0,0,8" HorizontalContentAlignment="Left"
+                    Click="SafeMode_Click"/>
+            <Button x:Name="NoWidgetsButton" Content="Продолжить без виджетов"
+                    Style="{StaticResource Button.Primary}"
+                    Height="34" Margin="0,0,0,8" HorizontalContentAlignment="Left"
+                    Click="NoWidgets_Click"/>
+            <Button x:Name="DisableLastButton" Content="Отключить последний виджет"
+                    Style="{StaticResource Button.Base}"
+                    Height="34" Margin="0,0,0,8" HorizontalContentAlignment="Left"
+                    Click="DisableLast_Click"/>
+            <Button x:Name="RestoreSettingsButton" Content="Восстановить предыдущие настройки"
+                    Style="{StaticResource Button.Base}"
+                    Height="34" Margin="0,0,0,8" HorizontalContentAlignment="Left"
+                    Click="RestoreSettings_Click"/>
+            <Button x:Name="DiagnosticsButton" Content="Открыть диагностику"
+                    Style="{StaticResource Button.Base}"
+                    Height="34" Margin="0,0,0,8" HorizontalContentAlignment="Left"
+                    Click="Diagnostics_Click"/>
+            <Button x:Name="ContinueButton" Content="Продолжить обычный запуск"
+                    Style="{StaticResource Button.Base}"
+                    Height="34" HorizontalContentAlignment="Left"
+                    Click="Continue_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

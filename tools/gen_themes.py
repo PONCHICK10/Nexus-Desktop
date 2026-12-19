@@ -79,22 +79,29 @@ THEMES = {
         FocusBorder="#0067C0",
         Danger="#C42B1C", Success="#0F7B0F", OverlayDim="#66000000",
         IsDark=False, Radius=8),
+    # 0.2.2 (ТЗ): полноценная монохромная тема — акцент #F2F2F2
+    # (не наследует Crimson), красный только для ошибок/опасностей.
+    # Border задан сплошным #555B66 по ТЗ (контраст 2.47 к карточке —
+    # принят осознанно, см. BorderCheckMin).
     "Minimal": dict(
         WindowBackground="#101114", Sidebar="#151619", Card="#1B1D21",
-        CardHover="#24262B", Accent="#FF453A", Accent2="#FF6257",
-        AccentHover="#FF6257", AccentText="#FFFFFF",
-        Text="#F4F4F5", TextSecondary="#B1B5BF", TextDisabled="#858A95",
-        Border="#FFFFFFFF", BorderBase="white",
+        CardHover="#24262B", Accent="#F2F2F2", Accent2="#E6E6E6",
+        AccentHover="#FFFFFF", AccentText="#111214",
+        Text="#F5F5F5", TextSecondary="#B8BCC5", TextDisabled="#8A909A",
+        Border="#555B66", BorderBase="#555B66", BorderSolid=True,
+        BorderCheckMin=2.4,
         ControlBg="#30333A", ControlBgHover="#41454E",
         ControlPressed="#505560",
-        TitleBar="#101114", Overlay="#E6101114", SliderTrack="#333841",
-        SliderProgress="#E5E7EB", SliderThumb="#E5E7EB",
-        InputBg="#30333A", InputBorderBase="white",
+        TitleBar="#101114", Overlay="#E6101114", SliderTrack="#666D78",
+        SliderProgress="#E3E5E8", SliderThumb="#FFFFFF",
+        InputBg="#25272D", InputBorderBase="white",
         SidebarHover="#1E1F24", NavActive="#20222A",
-        ToggleBackground="#333841", ToggleThumb="#FFFFFF",
-        FocusBorder="#E5E7EB",
+        ToggleBackground="#4A4E56", ToggleThumb="#E6E6E6",
+        ToggleChecked="#E6E6E6", ToggleThumbChecked="#4A4E56",
+        FocusBorder="#F2F2F2",
         Danger="#FF6B61", Success="#3DDC84", OverlayDim="#99000000",
-        IsDark=True, Radius=10),
+        IsDark=True, Radius=8, CardRadius=8, ButtonRadius=8,
+        InputRadius=8),
     "Oled": dict(
         WindowBackground="#000000", Sidebar="#080808", Card="#0D0D0D",
         CardHover="#151515", Accent="#FF281B", Accent2="#FF493F",
@@ -158,6 +165,8 @@ TEMPLATE = """<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006
     <SolidColorBrush x:Key="Brush.InputBorder" Color="#{InputBorder}"/>
     <SolidColorBrush x:Key="Brush.ToggleBackground" Color="#{ToggleBackground}"/>
     <SolidColorBrush x:Key="Brush.ToggleThumb" Color="#{ToggleThumb}"/>
+    <SolidColorBrush x:Key="Brush.ToggleChecked" Color="#{ToggleChecked}"/>
+    <SolidColorBrush x:Key="Brush.ToggleThumbChecked" Color="#{ToggleThumbChecked}"/>
     <SolidColorBrush x:Key="Brush.FocusBorder" Color="#{FocusBorder}"/>
     <SolidColorBrush x:Key="Brush.SidebarHover" Color="#{SidebarHover}"/>
     <SolidColorBrush x:Key="Brush.NavActive" Color="#{NavActive}"/>
@@ -319,7 +328,10 @@ def verify(name, theme):
     need("TextDisabled vs Card", textd, card, 2.5)
 
     # --- границы и значимые компоненты >= 3 ---
-    need("Border vs Card", border, card, 3.0)
+    # Для тем со сплошным цветом границы по ТЗ (BorderSolid) порог
+    # можно задать явно (BorderCheckMin) — значение печатается в отчёте.
+    need("Border vs Card", border, card,
+         theme.get("BorderCheckMin", 3.0))
     need("InputBorder vs InputBg", input_border, inputbg, 3.0)
     need("Accent vs Card (акцентный текст)", accent, card, 4.5)
     need("Accent vs WindowBackground (акцентный текст)", accent, wb, 4.5)
@@ -327,7 +339,14 @@ def verify(name, theme):
     need("SliderProgress vs SliderTrack", progress, track, 3.0)
     need("SliderThumb vs SliderTrack", thumb, track, 3.0)
     need("ToggleThumb vs ToggleBackground", toggle_thumb, toggle_bg, 3.0)
-    need("ToggleThumb vs Accent", toggle_thumb, accent, 3.0)
+    # Включённое состояние тумблера (0.2.2): трек ToggleChecked,
+    # бегунок ToggleThumbChecked — проверяем пару, а не Accent.
+    toggle_checked = parse(theme.get(
+        "ToggleChecked", theme["Accent"]))[:3] + (255,)
+    toggle_thumb_checked = parse(theme.get(
+        "ToggleThumbChecked", theme["ToggleThumb"]))[:3] + (255,)
+    need("ToggleThumbChecked vs ToggleChecked",
+         toggle_thumb_checked, toggle_checked, 3.0)
     need("FocusBorder vs Card", focus, card, 3.0)
 
     # --- заливка контрола заметна: >=1.25, либо при границе >=3
@@ -349,15 +368,23 @@ def main():
     for name, v in THEMES.items():
         theme = dict(v)
 
+        # Значения по умолчанию для новых ключей (0.2.2).
+        theme.setdefault("ToggleChecked", theme["Accent"])
+        theme.setdefault("ToggleThumbChecked", theme["ToggleThumb"])
+        theme.setdefault("BorderSolid", False)
+
         # Решаем альфу для Border / InputBorder под требование >= 3:1.
+        # Темы со сплошным цветом по ТЗ (BorderSolid) сохраняют
+        # заданный цвет как есть.
         card_eff = eff(theme, "Card")
-        base = parse("#" + theme["BorderBase"].lstrip("#"))[:3] \
-            if theme["BorderBase"] != "white" and \
-               theme["BorderBase"] != "black" else \
-            ((255, 255, 255) if theme["BorderBase"] == "white"
-             else (0, 0, 0))
-        a = solve_alpha(base, card_eff, 3.0)
-        theme["Border"] = hex_of(base, a)
+        if not theme["BorderSolid"]:
+            base = parse("#" + theme["BorderBase"].lstrip("#"))[:3] \
+                if theme["BorderBase"] != "white" and \
+                theme["BorderBase"] != "black" else \
+                ((255, 255, 255) if theme["BorderBase"] == "white"
+                 else (0, 0, 0))
+            a = solve_alpha(base, card_eff, 3.0)
+            theme["Border"] = hex_of(base, a)
 
         ibase = (255, 255, 255) if theme["InputBorderBase"] == "white" \
             else (0, 0, 0) if theme["InputBorderBase"] == "black" \
@@ -382,9 +409,10 @@ def main():
 
     for name, v in resolved.items():
         radius = v["Radius"]
-        card_r = max(4, radius - 2)
-        btn_r = max(4, radius - 6)
-        input_r = max(4, radius - 8)
+        # Явные переопределения радиусов (ТЗ: radius 8 для Minimal).
+        card_r = v.get("CardRadius", max(4, radius - 2))
+        btn_r = v.get("ButtonRadius", max(4, radius - 6))
+        input_r = v.get("InputRadius", max(4, radius - 8))
         s = {k: (x[1:] if isinstance(x, str) and x.startswith("#") else x)
              for k, x in v.items()}
         body = TEMPLATE.format(
@@ -401,7 +429,10 @@ def main():
             SliderProgress=s["SliderProgress"], SliderThumb=s["SliderThumb"],
             InputBg=s["InputBg"], InputBorder=s["InputBorder"],
             ToggleBackground=s["ToggleBackground"],
-            ToggleThumb=s["ToggleThumb"], FocusBorder=s["FocusBorder"],
+            ToggleThumb=s["ToggleThumb"],
+            ToggleChecked=s["ToggleChecked"],
+            ToggleThumbChecked=s["ToggleThumbChecked"],
+            FocusBorder=s["FocusBorder"],
             SidebarHover=s["SidebarHover"], NavActive=s["NavActive"],
             Danger=s["Danger"], Success=s["Success"],
             OverlayDim=s["OverlayDim"],

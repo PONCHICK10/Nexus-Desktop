@@ -1,0 +1,258 @@
+<Window x:Class="NexusDesktop.Views.ColorPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Выбор цвета"
+        Width="560" SizeToContent="Height" MaxHeight="760"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{DynamicResource Brush.WindowBackground}"
+        PreviewKeyDown="OnWindowPreviewKeyDown">
+    <Window.Resources>
+        <DrawingBrush x:Key="Checkerboard" TileMode="Tile"
+                      Viewport="0,0,10,10" ViewportUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#FFB0B0B0">
+                        <GeometryDrawing.Geometry>
+                            <RectangleGeometry Rect="0,0,10,10"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#FFFFFFFF">
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <RectangleGeometry Rect="0,0,5,5"/>
+                                <RectangleGeometry Rect="5,5,5,5"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <Style x:Key="Swatch" TargetType="Button">
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush"
+                                        Value="{DynamicResource Brush.Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="16">
+        <TextBlock Text="ВЫБОР ЦВЕТА" FontSize="10.5" FontWeight="SemiBold"
+                   Foreground="{DynamicResource Brush.Accent}"
+                   Margin="0,0,0,12"/>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- SV-область -->
+            <Border Grid.Column="0" Width="260" Height="240"
+                    CornerRadius="6" ClipToBounds="True"
+                    BorderBrush="{DynamicResource Brush.Border}"
+                    BorderThickness="1"
+                    MouseDown="OnSvMouseDown"
+                    MouseMove="OnSvMouseMove"
+                    MouseUp="OnSvMouseUp">
+                <Grid>
+                    <Image x:Name="SvImage" Stretch="Fill"/>
+                    <Border x:Name="SvMarker" Width="14" Height="14"
+                            CornerRadius="7"
+                            BorderBrush="White" BorderThickness="2"
+                            Background="Transparent"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            Margin="-7,-7,0,0"
+                            IsHitTestVisible="False"/>
+                </Grid>
+            </Border>
+
+            <!-- Радужный hue -->
+            <Border Grid.Column="2" Width="24" Height="240"
+                    CornerRadius="6" ClipToBounds="True"
+                    BorderBrush="{DynamicResource Brush.Border}"
+                    BorderThickness="1"
+                    MouseDown="OnHueMouseDown"
+                    MouseMove="OnHueMouseMove"
+                    MouseUp="OnHueMouseUp">
+                <Grid>
+                    <!-- Радуга рисуется кодом (WriteableBitmap) при
+                         открытии; маркер позиционируется по hue. -->
+                    <Image x:Name="HueImage" Stretch="Fill"/>
+                    <Border x:Name="HueMarker" Height="4" Width="24"
+                            Background="Transparent"
+                            BorderBrush="White" BorderThickness="1,1"
+                            VerticalAlignment="Top"
+                            Margin="0,-2,0,0"
+                            IsHitTestVisible="False"/>
+                </Grid>
+            </Border>
+
+            <!-- Превью и поля -->
+            <StackPanel Grid.Column="3" Margin="16,0,0,0">
+                <TextBlock Text="Текущий" Style="{StaticResource Text.Caption}"/>
+                <Border x:Name="PreviewCurrent" Height="44"
+                        CornerRadius="6" Margin="0,4,0,10"
+                        BorderBrush="{DynamicResource Brush.Border}"
+                        BorderThickness="1"
+                        Background="{DynamicResource Brush.Card}"/>
+                <TextBlock Text="Новый" Style="{StaticResource Text.Caption}"/>
+                <Border x:Name="PreviewNew" Height="44"
+                        CornerRadius="6" Margin="0,4,0,10"
+                        BorderBrush="{DynamicResource Brush.Accent}"
+                        BorderThickness="1"
+                        Background="{DynamicResource Brush.Card}"/>
+
+                <TextBlock Text="HEX" Style="{StaticResource Text.Caption}"/>
+                <TextBox x:Name="HexBox" Style="{StaticResource Input.Text}"
+                         Margin="0,4,0,0" MaxLength="9"
+                         LostFocus="OnHexLostFocus"
+                         KeyDown="OnHexKeyDown"/>
+
+                <Expander x:Name="RgbExpander" Header="RGB / HSV"
+                          Margin="0,10,0,0" IsExpanded="False">
+                    <StackPanel Margin="0,8,0,0">
+                        <UniformGrid Columns="3">
+                            <StackPanel Margin="0,0,4,0">
+                                <TextBlock Text="R" Style="{StaticResource Text.Caption}"/>
+                                <TextBox x:Name="RBox" Style="{StaticResource Input.Text}"
+                                         LostFocus="OnRgbLostFocus"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,4,0">
+                                <TextBlock Text="G" Style="{StaticResource Text.Caption}"/>
+                                <TextBox x:Name="GBox" Style="{StaticResource Input.Text}"
+                                         LostFocus="OnRgbLostFocus"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="B" Style="{StaticResource Text.Caption}"/>
+                                <TextBox x:Name="BBox" Style="{StaticResource Input.Text}"
+                                         LostFocus="OnRgbLostFocus"/>
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock x:Name="HsvText" Style="{StaticResource Text.Muted}"
+                                   Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </Grid>
+
+        <!-- Alpha 0-100% -->
+        <Grid Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="46"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Прозрачность"
+                       Style="{StaticResource Text.Caption}"
+                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <Border Grid.Column="1" Height="18" CornerRadius="4"
+                    Background="{StaticResource Checkerboard}"
+                    BorderBrush="{DynamicResource Brush.Border}"
+                    BorderThickness="1" ClipToBounds="True">
+                <Slider x:Name="AlphaSlider" Minimum="0" Maximum="100"
+                        Margin="2,0" ValueChanged="OnAlphaChanged"/>
+            </Border>
+            <TextBlock x:Name="AlphaText" Grid.Column="2"
+                       Style="{StaticResource Text.Caption}"
+                       VerticalAlignment="Center" HorizontalAlignment="Right"
+                       Text="100%"/>
+        </Grid>
+
+        <!-- Пресеты -->
+        <TextBlock Text="ПРЕСЕТЫ" FontSize="10" FontWeight="SemiBold"
+                   Foreground="{DynamicResource Brush.Accent}"
+                   Margin="0,14,0,6"/>
+        <ItemsControl x:Name="PresetList">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <!-- История -->
+        <TextBlock Text="ИСТОРИЯ (12)" FontSize="10" FontWeight="SemiBold"
+                   Foreground="{DynamicResource Brush.Accent}"
+                   Margin="0,4,0,6"/>
+        <ItemsControl x:Name="HistoryList">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <!-- Избранное -->
+        <Grid Margin="0,4,0,0">
+            <TextBlock Text="ИЗБРАННОЕ (12)" FontSize="10" FontWeight="SemiBold"
+                       Foreground="{DynamicResource Brush.Accent}"
+                       VerticalAlignment="Center"/>
+            <Button Content="★ Добавить текущий"
+                    HorizontalAlignment="Right"
+                    Style="{StaticResource Button.Base}"
+                    Padding="10,3" FontSize="11"
+                    Click="OnAddFavorite"/>
+        </Grid>
+        <ItemsControl x:Name="FavoritesList" Margin="0,6,0,0">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <!-- Действия -->
+        <Grid Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" x:Name="DropperButton"
+                    Content="🎨 Пипетка" Padding="10,6" Margin="0,0,8,0"
+                    Style="{StaticResource Button.Base}"
+                    Cursor="Hand"
+                    Click="OnEyedropper"/>
+            <Button Grid.Column="1" Content="По умолчанию" Padding="10,6"
+                    Margin="0,0,8,0"
+                    Style="{StaticResource Button.Base}"
+                    Click="OnDefault"/>
+            <Button Grid.Column="3" Content="Отмена" Padding="16,6"
+                    Margin="0,0,8,0"
+                    Style="{StaticResource Button.Base}"
+                    Click="OnCancel"/>
+            <Button Grid.Column="4" Content="Применить" Padding="16,6"
+                    Style="{StaticResource Button.Primary}"
+                    IsDefault="True"
+                    Click="OnApply"/>
+        </Grid>
+
+        <TextBlock x:Name="HintText" Style="{StaticResource Text.Muted}"
+                   Margin="0,10,0,0" TextWrapping="Wrap"
+                   Text="Живой предпросмотр применяется сразу; «Отмена» возвращает прежний цвет. Пипетка: нажмите и выберите точку на экране, ESC — отмена."/>
+    </StackPanel>
+</Window>

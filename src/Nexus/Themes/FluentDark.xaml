@@ -27,6 +27,8 @@
     <SolidColorBrush x:Key="Brush.InputBorder" Color="#64FFFFFF"/>
     <SolidColorBrush x:Key="Brush.ToggleBackground" Color="#6E6E6E"/>
     <SolidColorBrush x:Key="Brush.ToggleThumb" Color="#101010"/>
+    <SolidColorBrush x:Key="Brush.ToggleChecked" Color="#4CC2FF"/>
+    <SolidColorBrush x:Key="Brush.ToggleThumbChecked" Color="#101010"/>
     <SolidColorBrush x:Key="Brush.FocusBorder" Color="#4CC2FF"/>
     <SolidColorBrush x:Key="Brush.SidebarHover" Color="#2F2F2F"/>
     <SolidColorBrush x:Key="Brush.NavActive" Color="#253A45"/>

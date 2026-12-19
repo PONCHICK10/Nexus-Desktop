@@ -38,6 +38,80 @@ public class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Load_NaNWidgetGeometry_ReplacedWithFiniteDefaults()
+    {
+        Directory.CreateDirectory(_folder);
+
+        // NaN сериализуется в именованном литерале (как в реальных
+        // настройках WindowPlacement) и не должен проникать в
+        // раскладку виджетов.
+        var broken = new AppSettings();
+        broken.Widgets.Add(new WidgetInstance
+        {
+            Type = WidgetTypes.Clock,
+            Name = "Сломанный",
+            X = double.NaN,
+            Y = double.NaN,
+            Width = double.NaN,
+            Height = double.NaN,
+            Scale = double.NaN
+        });
+        File.WriteAllText(Path.Combine(_folder, "settings.json"),
+            System.Text.Json.JsonSerializer.Serialize(broken,
+                JsonDefaults.Options));
+
+        var service = CreateService();
+        var settings = service.Load();
+
+        var widget = Assert.Single(settings.Widgets);
+        Assert.True(double.IsFinite(widget.X));
+        Assert.True(double.IsFinite(widget.Y));
+        Assert.True(double.IsFinite(widget.Width));
+        Assert.True(double.IsFinite(widget.Height));
+        Assert.True(double.IsFinite(widget.Scale));
+    }
+
+    [Fact]
+    public void Load_SystemMonitorSettings_ClampsIntervalAndDefaults()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"),
+            "{\"version\":2,\"SystemMonitor\":{\"IntervalMs\":50," +
+            "\"GpuEnabled\":false}}");
+
+        var service = CreateService();
+        var settings = service.Load();
+
+        Assert.Equal(1000, settings.SystemMonitor.IntervalMs);
+        Assert.False(settings.SystemMonitor.GpuEnabled);
+        Assert.True(settings.SystemMonitor.TemperatureEnabled);
+
+        // Без секции — значения по умолчанию (2 с).
+        File.Delete(Path.Combine(_folder, "settings.json"));
+        var service2 = CreateService();
+        var settings2 = service2.Load();
+        Assert.Equal(2000, settings2.SystemMonitor.IntervalMs);
+        Assert.True(settings2.SystemMonitor.NetworkEnabled);
+    }
+
+    [Fact]
+    public void WidgetInstance_Disabled_DefaultsToFalse_AndRoundTrips()
+    {
+        var instance = new WidgetInstance();
+        Assert.False(instance.Disabled);
+
+        instance.Disabled = true;
+        var json = System.Text.Json.JsonSerializer.Serialize(instance,
+            JsonDefaults.Options);
+        var copy = System.Text.Json.JsonSerializer
+            .Deserialize<WidgetInstance>(json, JsonDefaults.Options);
+
+        Assert.NotNull(copy);
+        Assert.True(copy!.Disabled);
+        Assert.Equal(instance.Id, copy.Id);
+    }
+
+    [Fact]
     public void Load_MigratesLegacyV1_CreatesClockWidgetAndBackup()
     {
         Directory.CreateDirectory(_folder);

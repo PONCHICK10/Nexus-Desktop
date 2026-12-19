@@ -25,6 +25,8 @@ public sealed class TrayService : IDisposable
     public Action? ToggleMiniPlayerRequested;
     public Action? SwitchAudioRequested;
     public Action? OpenSettingsRequested;
+    public Action? RecoveryRequested;
+    public Action? DiagnosticsRequested;
     public Action? ExitRequested;
     public Action<string>? ApplyProfileRequested;
     public Action? OpenAudioPageRequested;
@@ -93,6 +95,15 @@ public sealed class TrayService : IDisposable
 
         menu.Items.Add("Настройки", null,
             (_, _) => OpenSettingsRequested?.Invoke());
+
+        menu.Items.Add(new ToolStripSeparator());
+
+        menu.Items.Add("Восстановление приложения", null,
+            (_, _) => RecoveryRequested?.Invoke());
+        menu.Items.Add("Диагностика", null,
+            (_, _) => DiagnosticsRequested?.Invoke());
+
+        menu.Items.Add(new ToolStripSeparator());
 
         menu.Items.Add("Выход", null,
             (_, _) => ExitRequested?.Invoke());

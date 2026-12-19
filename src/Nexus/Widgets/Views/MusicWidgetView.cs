@@ -284,7 +284,7 @@ public sealed class MusicWidgetView : UserControl
         }
     }
 
-    private static Button MediaButton(string glyph, ICommand command,
+    private Button MediaButton(string glyph, ICommand command,
         bool accent = false)
     {
         return new Button
@@ -295,9 +295,11 @@ public sealed class MusicWidgetView : UserControl
             Margin = new Thickness(4, 0, 4, 0),
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.White,
+            // Акцентная кнопка: цвет акцента виджета/темы и
+            // контрастный к нему текст (ранее — жёсткий красный).
+            Foreground = accent ? _vm.AccentForegroundBrush : Brushes.White,
             Background = accent
-                ? new SolidColorBrush(Color.FromRgb(0xFF, 0x28, 0x1B))
+                ? _vm.AccentBrush
                 : new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x3B)),
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand,

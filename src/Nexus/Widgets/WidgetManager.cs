@@ -44,7 +44,27 @@ public sealed class WidgetManager : IDisposable
     public void LoadFromSettings()
     {
         foreach (var instance in _settings.Current.Widgets.ToList())
-            CreateWindow(instance);
+        {
+            if (instance.Disabled)
+            {
+                DiagnosticLog.Info("Widgets",
+                    $"Виджет '{instance.Name}' отключён — пропуск");
+                continue;
+            }
+
+            try
+            {
+                CreateWindow(instance);
+            }
+            catch (Exception ex)
+            {
+                // Один сломанный виджет не должен ронять остальные.
+                StartupTracker.WidgetFailed(instance.Id, instance.Name,
+                    ex.Message);
+                DiagnosticLog.Error("Widgets",
+                    $"Создание виджета '{instance.Name}'", ex);
+            }
+        }
 
         WidgetsChanged?.Invoke();
     }
@@ -54,25 +74,72 @@ public sealed class WidgetManager : IDisposable
         if (_windows.ContainsKey(instance.Id)) return _windows[instance.Id];
 
         var descriptor = WidgetRegistry.Find(instance.Type);
-        if (descriptor is null) return null;
+        if (descriptor is null)
+        {
+            StartupTracker.WidgetFailed(instance.Id, instance.Type,
+                "неизвестный тип виджета");
+            return null;
+        }
+
+        StartupTracker.WidgetStarting(instance.Id, descriptor.Title);
 
         UIElement view;
         try
         {
             view = descriptor.CreateView(instance);
         }
-        catch
+        catch (Exception ex)
         {
+            StartupTracker.WidgetFailed(instance.Id, descriptor.Title,
+                ex.Message);
+            DiagnosticLog.Error("Widgets",
+                $"Создание представления '{descriptor.Title}'", ex);
             return null;
         }
 
-        var window = new WidgetWindow(instance, this, view, descriptor.Title);
-        _windows[instance.Id] = window;
+        try
+        {
+            var window = new WidgetWindow(instance, this, view, descriptor.Title);
+            _windows[instance.Id] = window;
 
-        if (instance.Visible && WidgetsVisible)
-            window.Show();
+            if (instance.Visible && WidgetsVisible)
+                window.Show();
 
-        return window;
+            return window;
+        }
+        catch (Exception ex)
+        {
+            StartupTracker.WidgetFailed(instance.Id, descriptor.Title,
+                ex.Message);
+            DiagnosticLog.Error("Widgets",
+                $"Создание окна '{descriptor.Title}'", ex);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Отключить виджет из диагностики/восстановления: остаётся в
+    /// настройках (Disabled), окно закрывается.
+    /// </summary>
+    public void DisableInstance(string id)
+    {
+        var instance = _settings.Current.Widgets
+            .FirstOrDefault(w => w.Id == id);
+        if (instance is null) return;
+
+        instance.Disabled = true;
+
+        // Важно: не Remove() — он удаляет запись из настройок.
+        if (_windows.TryGetValue(id, out var window))
+        {
+            _windows.Remove(id);
+            window.Close();
+        }
+
+        _settings.SaveNow();
+        DiagnosticLog.Warn("Widgets",
+            $"Виджет '{instance.Name}' отключён");
+        WidgetsChanged?.Invoke();
     }
 
     public WidgetWindow Add(string type)
@@ -157,11 +224,6 @@ public sealed class WidgetManager : IDisposable
     public void SetEditMode(bool enabled)
     {
         if (EditMode == enabled) return;
-
-        // Выход из режима редактирования завершает незавершённые
-        // операции перетаскивания/изменения размера.
-        if (!enabled)
-            WidgetInteraction.ForceEnd();
 
         EditMode = enabled;
         _settings.Current.EditMode = enabled;

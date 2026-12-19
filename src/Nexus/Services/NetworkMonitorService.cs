@@ -54,8 +54,43 @@ public sealed class NetworkMonitorService : IDisposable
             _timer = new Timer(_ =>
             {
                 Sample();
-                Updated?.Invoke();
+                PublishUpdated();
             }, null, intervalMs, intervalMs);
+        }
+    }
+
+    /// <summary>
+    /// Обработчики пишут в WPF-элементы, поэтому событие публикуется
+    /// только в UI-потоке (иначе кроем приложение исключением вне UI).
+    /// </summary>
+    private void PublishUpdated()
+    {
+        void Deliver() => Updated?.Invoke();
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess()) Deliver();
+        else dispatcher.BeginInvoke((Action)Deliver);
+    }
+
+    private int _subscribers;
+
+    /// <summary>Первый виджет «Интернет» запускает сбор.</summary>
+    public void Attach()
+    {
+        lock (_gate)
+        {
+            _subscribers++;
+            if (_subscribers == 1 && _timer is null) Start();
+        }
+    }
+
+    /// <summary>Последний виджет отписался — сбор останавливается.</summary>
+    public void Detach()
+    {
+        lock (_gate)
+        {
+            if (_subscribers > 0) _subscribers--;
+            if (_subscribers == 0) Stop();
         }
     }
 

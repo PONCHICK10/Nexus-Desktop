@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
+using NexusDesktop.Interop;
 using NexusDesktop.Services;
 using NexusDesktop.Widgets;
 
@@ -58,6 +61,157 @@ public class DiagnosticsViewModel : ViewModelBase
 
         CopyReport = new RelayCommand(CopyReportToClipboard);
         OpenLogs = new RelayCommand(OpenLogsFolder);
+        OpenSettingsFolder = new RelayCommand(OpenSettingsFolderCore);
+        ExportReport = new RelayCommand(ExportReportToFile);
+        RestoreConfig = new RelayCommand(RestoreConfigCore);
+        ToggleClickTest = new RelayCommand(ToggleClickTestCore);
+        LaunchWithoutWidgets = new RelayCommand(LaunchWithoutWidgetsCore);
+        ToggleGpu = new RelayCommand(() => SetMonitorFlag(
+            s => s.GpuEnabled = !s.GpuEnabled, "GPU"));
+        ToggleTemperature = new RelayCommand(() => SetMonitorFlag(
+            s => s.TemperatureEnabled = !s.TemperatureEnabled,
+            "температуры"));
+        DisableSelectedWidget = new RelayCommand(DisableSelectedWidgetCore);
+    }
+
+    // ------------------------------------------------------------------
+    // 0.2.2 П6: запуск, системный мониторинг, действия диагностики
+    // ------------------------------------------------------------------
+
+    public string StartupSection { get; private set; } = "";
+    public string SystemMonitorSection { get; private set; } = "";
+
+    public RelayCommand OpenSettingsFolder { get; }
+    public RelayCommand ExportReport { get; }
+    public RelayCommand RestoreConfig { get; }
+    public RelayCommand ToggleClickTest { get; }
+    public RelayCommand LaunchWithoutWidgets { get; }
+    public RelayCommand ToggleGpu { get; }
+    public RelayCommand ToggleTemperature { get; }
+    public RelayCommand DisableSelectedWidget { get; }
+
+    /// <summary>Подпись кнопки GPU с учётом состояния.</summary>
+    public string GpuButtonText =>
+        App.Settings?.Current.SystemMonitor.GpuEnabled == true
+            ? "Отключить GPU-мониторинг"
+            : "Включить GPU-мониторинг";
+
+    public string TemperatureButtonText =>
+        App.Settings?.Current.SystemMonitor.TemperatureEnabled == true
+            ? "Отключить температуры"
+            : "Включить температуры";
+
+    public string ClickTestButtonText =>
+        NexusDesktop.Views.TaskbarOverlayWindow.ClickTestMode
+            ? "Выключить тест кликабельности"
+            : "Проверить кликабельность мини-плеера";
+
+    /// <summary>Виджеты для отключения в диагностике.</summary>
+    public sealed record WidgetChoice(string Id, string Title);
+
+    public IReadOnlyList<WidgetChoice> WidgetsToDisable { get; private set; }
+        = Array.Empty<WidgetChoice>();
+
+    private WidgetChoice? _selectedWidgetToDisable;
+
+    public WidgetChoice? SelectedWidgetToDisable
+    {
+        get => _selectedWidgetToDisable;
+        set
+        {
+            _selectedWidgetToDisable = value;
+            OnPropertyChanged(nameof(SelectedWidgetToDisable));
+        }
+    }
+
+    private static string BuildStartup()
+    {
+        var sb = new StringBuilder();
+        var report = StartupTracker.LoadReport();
+
+        sb.AppendLine($"Версия: {App.VersionText} " +
+                      $"(запуск {report.StartedAt:dd.MM.yyyy HH:mm:ss})");
+        sb.AppendLine(report.InProgress
+            ? "Статус: запуск НЕ ЗАВЕРШЁН (крэш или зависание)"
+            : "Статус: последний запуск завершён успешно");
+        sb.AppendLine("Этап последнего запуска: " +
+                      (string.IsNullOrEmpty(report.Stage)
+                          ? "неизвестен" : report.Stage));
+        sb.AppendLine("Последний виджет: " +
+                      (string.IsNullOrWhiteSpace(report.WidgetName)
+                          ? "—"
+                          : $"{report.WidgetName} ({report.WidgetId})"));
+        sb.AppendLine("Последняя ошибка: " +
+                      (string.IsNullOrEmpty(report.Error)
+                          ? "не записана" : report.Error));
+        sb.AppendLine("Последний успешный старт: " +
+                      (report.LastSuccessAt is null
+                          ? "нет данных"
+                          : report.LastSuccessAt.Value
+                              .ToString("dd.MM.yyyy HH:mm:ss")));
+        sb.Append($"Журнал: {DiagnosticLog.FilePath}");
+        return sb.ToString();
+    }
+
+    private static string BuildSystemMonitor()
+    {
+        var monitor = App.SystemMonitor;
+        if (monitor is null)
+        {
+            return "Сервис мониторинга не создан в этом процессе.\n" +
+                   "Состояния основного процесса смотрите в его журнале " +
+                   DiagnosticLog.FilePath;
+        }
+
+        var sb = new StringBuilder();
+        var s = monitor.Current;
+
+        sb.AppendLine("Интервал: " +
+                      $"{monitor.Settings.IntervalMs} мс, " +
+                      $"подписчиков: {monitor.SubscriberCount}");
+        sb.AppendLine("Последнее получение CPU: " +
+                      (monitor.LastCpuAt is null
+                          ? "ещё не было"
+                          : monitor.LastCpuAt.Value
+                              .ToString("HH:mm:ss.fff")));
+        sb.AppendLine("Последнее получение RAM: " +
+                      (monitor.LastRamAt is null
+                          ? "ещё не было"
+                          : monitor.LastRamAt.Value
+                              .ToString("HH:mm:ss.fff")));
+        sb.AppendLine(s.Loading
+            ? "Состояние: идёт первичный сбор (Загрузка)"
+            : $"CPU: {s.CpuPercent:0}%, " +
+              $"RAM: {s.RamPercent:0}% " +
+              $"({s.UsedRam / (1024.0 * 1024 * 1024):0.0} из " +
+              $"{s.TotalRam / (1024.0 * 1024 * 1024):0} ГБ)");
+        sb.AppendLine($"GPU: {StateText(s.GpuState)}" +
+                      (s.GpuPercent is null
+                          ? ""
+                          : $", {s.GpuPercent:0}%"));
+        sb.AppendLine($"Температура: {StateText(s.TempState)}" +
+                      (s.TemperatureC is null
+                          ? ""
+                          : $", {s.TemperatureC:0}°C"));
+        sb.AppendLine($"Диск: {StateText(s.DiskState)}" +
+                      (s.DiskFreePercent is null
+                          ? ""
+                          : $", свободно {s.DiskFreePercent:0}%"));
+        sb.AppendLine($"Сеть: {StateText(s.NetState)}, " +
+                      $"↓ {NetworkMonitorService.FormatSpeed(s.DownBps)}, " +
+                      $"↑ {NetworkMonitorService.FormatSpeed(s.UpBps)}");
+        sb.Append("Последняя ошибка провайдера: " +
+                  (string.IsNullOrEmpty(s.LastProviderError)
+                      ? "нет" : s.LastProviderError));
+        return sb.ToString();
+
+        static string StateText(MetricState state) => state switch
+        {
+            MetricState.Ok => "ок",
+            MetricState.Loading => "загрузка",
+            MetricState.Disabled => "отключён",
+            _ => "Недоступно"
+        };
     }
 
     public string Heading => "Диагностика";
@@ -97,14 +251,197 @@ public class DiagnosticsViewModel : ViewModelBase
         TaskbarSection = BuildTaskbar();
         HotkeysSection = BuildHotkeys();
         WidgetsSection = BuildWidgets();
+        StartupSection = BuildStartup();
+        SystemMonitorSection = BuildSystemMonitor();
         LogTail = string.Join(Environment.NewLine,
             DiagnosticLog.Tail(12));
+        RefreshWidgetChoices();
 
         OnPropertyChanged(nameof(MusicSection));
         OnPropertyChanged(nameof(TaskbarSection));
         OnPropertyChanged(nameof(HotkeysSection));
         OnPropertyChanged(nameof(WidgetsSection));
+        OnPropertyChanged(nameof(StartupSection));
+        OnPropertyChanged(nameof(SystemMonitorSection));
         OnPropertyChanged(nameof(LogTail));
+        OnPropertyChanged(nameof(GpuButtonText));
+        OnPropertyChanged(nameof(TemperatureButtonText));
+        OnPropertyChanged(nameof(ClickTestButtonText));
+    }
+
+    /// <summary>Список виджетов для отключения (без сброса выбора).</summary>
+    private void RefreshWidgetChoices()
+    {
+        var choices = new List<WidgetChoice>();
+        var settings = App.Settings?.Current;
+        if (settings is not null)
+        {
+            foreach (var w in settings.Widgets)
+            {
+                choices.Add(new WidgetChoice(w.Id,
+                    $"{w.Name} · {w.TypeTitle}" +
+                    (w.Disabled ? " · отключён" : "")));
+            }
+        }
+
+        var selectedId = SelectedWidgetToDisable?.Id;
+        WidgetsToDisable = choices;
+
+        // Не переприсваиваем без изменения — иначе каждый тик (1 с)
+        // будет закрывать открытый ComboBox.
+        var target =
+            choices.FirstOrDefault(c => c.Id == selectedId)
+            ?? choices.FirstOrDefault();
+        if (!Equals(SelectedWidgetToDisable, target))
+            SelectedWidgetToDisable = target;
+
+        OnPropertyChanged(nameof(WidgetsToDisable));
+    }
+
+    private static void SetMonitorFlag(
+        Action<NexusDesktop.Models.SystemMonitorSettings> apply,
+        string name)
+    {
+        var settings = App.Settings?.Current.SystemMonitor;
+        if (settings is null) return;
+
+        apply(settings);
+        App.Settings.Save();
+        // Сервис перечитает флаги и перезапустит сбор.
+        App.SystemMonitor?.Configure(settings);
+
+        DiagnosticLog.Info("Diagnostics",
+            $"Мониторинг ({name}) обновлён из диагностики");
+        App.Toast?.Show("Диагностика",
+            $"Мониторинг ({name}) обновлён.");
+    }
+
+    private void LaunchWithoutWidgetsCore()
+    {
+        if (App.Widgets is not null)
+        {
+            // Основной процесс: просто скрываем виджеты сейчас.
+            App.Widgets.SetVisibleAll(false);
+            App.Settings.Current.WidgetsVisible = false;
+            App.Settings.Save();
+            App.Toast?.Show("Диагностика",
+                "Виджеты отключены до следующего запуска.");
+            DiagnosticLog.Info("Diagnostics",
+                "Виджеты выключены из диагностики");
+            Refresh();
+            return;
+        }
+
+        // Отдельный процесс диагностики: запускаем без виджетов.
+        App.SpawnInstance("--disable-widgets");
+    }
+
+    private void ToggleClickTestCore()
+    {
+        if (App.Overlay is null)
+        {
+            App.RestartMiniPlayer();
+        }
+
+        var next =
+            !NexusDesktop.Views.TaskbarOverlayWindow.ClickTestMode;
+        NexusDesktop.Views.TaskbarOverlayWindow.SetClickTestMode(next);
+        App.Toast?.Show("Диагностика", next
+            ? "Тест кликабельности включён: границы и счётчики активны."
+            : "Тест кликабельности выключен.");
+        Refresh();
+    }
+
+    private void RestoreConfigCore()
+    {
+        if (App.RecoveryRestoreSettings())
+        {
+            App.Toast?.Show("Диагностика",
+                "Конфигурация восстановлена из резервной копии.");
+            Refresh();
+        }
+    }
+
+    private void DisableSelectedWidgetCore()
+    {
+        var choice = SelectedWidgetToDisable;
+        if (choice is null)
+        {
+            App.Toast?.Show("Диагностика",
+                "Выберите виджет в списке.");
+            return;
+        }
+
+        if (App.Widgets is not null)
+        {
+            // В основном процессе: окно закрывается, запись
+            // остаётся в настройках с Disabled=true.
+            App.Widgets.DisableInstance(choice.Id);
+            App.Toast?.Show("Диагностика",
+                "Виджет отключён (остаётся в настройках).");
+        }
+        else
+        {
+            // Отдельный процесс: правим настройки напрямую;
+            // применится при следующем запуске.
+            var instance = App.Settings.Current.Widgets
+                .FirstOrDefault(w => w.Id == choice.Id);
+            if (instance is null) return;
+            instance.Disabled = true;
+            App.Settings.SaveNow();
+            DiagnosticLog.Info("Diagnostics",
+                $"Виджет '{instance.Name}' отключён из диагностики");
+            App.Toast?.Show("Диагностика",
+                "Виджет отключён; применится при следующем запуске.");
+        }
+
+        Refresh();
+    }
+
+    private static void OpenSettingsFolderCore()
+    {
+        try
+        {
+            var folder = App.Settings?.Folder;
+            if (string.IsNullOrEmpty(folder)) return;
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = folder,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Warn("Diagnostics",
+                "Открытие папки настроек: " + ex.Message);
+        }
+    }
+
+    private void ExportReportToFile()
+    {
+        try
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "Текстовый отчёт (*.txt)|*.txt",
+                FileName = $"nexus-diagnostics-" +
+                           $"{DateTime.Now:yyyyMMdd-HHmmss}.txt"
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            File.WriteAllText(dialog.FileName, BuildReport(),
+                Encoding.UTF8);
+            App.Toast?.Show("Диагностика",
+                "Отчёт экспортирован: " + dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Warn("Diagnostics",
+                "Экспорт отчёта: " + ex.Message);
+            App.Toast?.Show("Диагностика",
+                "Не удалось экспортировать отчёт: " + ex.Message);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -185,7 +522,34 @@ public class DiagnosticsViewModel : ViewModelBase
 
         sb.AppendLine($"Режим предпросмотра: " +
                       $"{(TaskbarOverlayWindowPreview ? "ВКЛ" : "выкл")}");
-        sb.Append($"Причина скрытия/показа: {overlay.LastHideReason}");
+        sb.AppendLine($"Причина скрытия/показа: {overlay.LastHideReason}");
+
+        // Расширенные стили окна (0.2.2 П3/П6): аудит WS_EX_*.
+        if (overlay.HasWindowHandle)
+        {
+            long ex = Native.GetExStyle(overlay.Handle);
+            string flags = "";
+            if ((ex & Native.WS_EX_TRANSPARENT) != 0) flags += " TRANSPARENT";
+            if ((ex & Native.WS_EX_LAYERED) != 0) flags += " LAYERED";
+            if ((ex & Native.WS_EX_NOACTIVATE) != 0) flags += " NOACTIVATE";
+            if ((ex & Native.WS_EX_TOOLWINDOW) != 0) flags += " TOOLWINDOW";
+            if ((ex & Native.WS_EX_TOPMOST) != 0) flags += " TOPMOST";
+            sb.AppendLine("Стили окна (WS_EX):" +
+                          (flags == "" ? " нет флагов" : flags));
+            sb.AppendLine("WM_NCHITTEST: кастомный HitTest " +
+                          "(интерактив → HTCLIENT, пустое → HTTRANSPARENT); " +
+                          "WM_MOUSEACTIVATE → MA_NOACTIVATE");
+        }
+
+        // Тест кликабельности и счётчики (0.2.2 П3).
+        sb.AppendLine("Тест кликабельности: " +
+                      (TaskbarOverlayWindow.ClickTestMode ? "ВКЛ" : "выкл"));
+        var counts = TaskbarOverlayWindow.ClickCounts;
+        sb.Append("Счётчики кликов: " +
+                  (counts.Count == 0
+                      ? "0 (ещё не считались)"
+                      : string.Join(", ",
+                          counts.Select(kv => $"{kv.Key}={kv.Value}"))));
         return sb.ToString();
     }
 
@@ -269,32 +633,47 @@ public class DiagnosticsViewModel : ViewModelBase
 
     // ------------------------------------------------------------------
 
+    /// <summary>Полный отчёт диагностики (копирование и экспорт TXT).</summary>
+    private string BuildReport()
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("=== NEXUS Desktop — отчёт диагностики ===");
+        sb.AppendLine($"Версия: {App.VersionText}, " +
+                      $"{DateTime.Now:dd.MM.yyyy HH:mm:ss}");
+        sb.AppendLine();
+        sb.AppendLine("--- ЗАПУСК ---");
+        sb.AppendLine(StartupSection);
+        sb.AppendLine();
+        sb.AppendLine("--- СИСТЕМА / МОНИТОРИНГ ---");
+        sb.AppendLine(SystemMonitorSection);
+        sb.AppendLine();
+        sb.AppendLine("--- МУЗЫКА ---");
+        sb.AppendLine(MusicSection);
+        sb.AppendLine();
+        sb.AppendLine("--- ТАСКБАР / МИНИ-ПЛЕЕР ---");
+        sb.AppendLine(TaskbarSection);
+        sb.AppendLine();
+        sb.AppendLine("--- ГОРЯЧИЕ ---");
+        sb.AppendLine(HotkeysSection);
+        sb.AppendLine();
+        sb.AppendLine("--- ВИДЖЕТЫ ---");
+        sb.AppendLine(WidgetsSection);
+        sb.AppendLine();
+        sb.AppendLine("--- ЖУРНАЛ (хвост) ---");
+        sb.AppendLine(LogTail);
+        sb.AppendLine();
+        sb.AppendLine("Отчёт содержит только служебные данные приложения " +
+                      "(без заметок, медиаконтента и файлов пользователя).");
+        return sb.ToString();
+    }
+
     private void CopyReportToClipboard()
     {
         try
         {
-            var sb = new StringBuilder();
-            sb.AppendLine("=== NEXUS Desktop — отчёт диагностики ===");
-            sb.AppendLine($"Версия: {App.VersionText}, " +
-                          $"{DateTime.Now:dd.MM.yyyy HH:mm:ss}");
-            sb.AppendLine();
-            sb.AppendLine("--- МУЗЫКА ---");
-            sb.AppendLine(MusicSection);
-            sb.AppendLine();
-            sb.AppendLine("--- ТАСКБАР ---");
-            sb.AppendLine(TaskbarSection);
-            sb.AppendLine();
-            sb.AppendLine("--- ГОРЯЧИЕ ---");
-            sb.AppendLine(HotkeysSection);
-            sb.AppendLine();
-            sb.AppendLine("--- ВИДЖЕТЫ ---");
-            sb.AppendLine(WidgetsSection);
-            sb.AppendLine();
-            sb.AppendLine("--- ЖУРНАЛ (хвост) ---");
-            sb.AppendLine(LogTail);
-
-            Clipboard.SetText(sb.ToString());
-            App.Toast?.Show("Диагностика", "Отчёт скопирован в буфер обмена.");
+            Clipboard.SetText(BuildReport());
+            App.Toast?.Show("Диагностика",
+                "Отчёт скопирован в буфер обмена.");
         }
         catch (Exception ex)
         {

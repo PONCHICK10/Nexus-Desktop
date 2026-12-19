@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -47,6 +48,9 @@ public partial class TaskbarOverlayWindow : Window
     /// <summary>Создано ли окно (handle получен) — для диагностики.</summary>
     public bool HasWindowHandle => _hwnd != IntPtr.Zero;
 
+    /// <summary>HWND окна — для диагностики стилей (WS_EX_*).</summary>
+    public IntPtr Handle => _hwnd;
+
     /// <summary>
     /// Включить/выключить предпросмотр тестового плеера: явно
     /// обозначенные условные данные, кнопки кликабельны без сессии.
@@ -72,6 +76,157 @@ public partial class TaskbarOverlayWindow : Window
             overlay.UpdateContent();
             overlay.UpdateVisibility();
         });
+    }
+
+    // ------------------------------------------------------------------
+    // Тест кликабельности (П3): границы интерактивных элементов,
+    // счётчики кликов и трассировка событий мыши.
+    // ------------------------------------------------------------------
+
+    /// <summary>Тест-режим включён (статический — из диагностики).</summary>
+    public static bool ClickTestMode { get; private set; }
+
+    private static readonly Dictionary<string, int> _clickCounts = new();
+
+    /// <summary>Счётчики кликов по элементам окна (для диагностики).</summary>
+    public static IReadOnlyDictionary<string, int> ClickCounts =>
+        _clickCounts;
+
+    public static event Action? ClickTestModeChanged;
+
+    /// <summary>
+    /// Включить/выключить тест кликабельности: интерактивные области
+    /// получают видимые границы, клики считаются и пишутся в журнал.
+    /// При выключении границы исчезают полностью.
+    /// </summary>
+    public static void SetClickTestMode(bool enabled)
+    {
+        ClickTestMode = enabled;
+        if (!enabled) _clickCounts.Clear();
+
+        DiagnosticLog.Info("OverlayMouse", enabled
+            ? "Тест кликабельности ВКЛ: границы и счётчики активны"
+            : "Тест кликабельности ВЫКЛ: границы скрыты, счётчики сброшены");
+
+        ClickTestModeChanged?.Invoke();
+
+        if (App.Overlay is { } overlay)
+            overlay.Dispatcher.BeginInvoke((Action)overlay.ApplyClickTestVisual);
+    }
+
+    private static void CountClick(string name)
+    {
+        _clickCounts.TryGetValue(name, out int value);
+        _clickCounts[name] = value + 1;
+
+        if (ClickTestMode)
+        {
+            DiagnosticLog.Info("OverlayMouse",
+                $"Клик {name}: всего {_clickCounts[name]}");
+            App.Overlay?.UpdateClickStats();
+        }
+    }
+
+    private void UpdateClickStats()
+    {
+        if (ClickStatsText is null) return;
+
+        if (!ClickTestMode)
+        {
+            ClickStatsText.Visibility = Visibility.Collapsed;
+            ClickStatsText.Text = "";
+            return;
+        }
+
+        var parts = new List<string>();
+        foreach (var pair in _clickCounts)
+            parts.Add($"{pair.Key}={pair.Value}");
+
+        ClickStatsText.Visibility = Visibility.Visible;
+        ClickStatsText.Text = parts.Count == 0
+            ? "клики: 0"
+            : "клики: " + string.Join("  ", parts);
+    }
+
+    /// <summary>Границы теста: видимы только при ClickTestMode.</summary>
+    private void ApplyClickTestVisual()
+    {
+        var outline = ClickTestMode
+            ? new SolidColorBrush(Color.FromRgb(0xFF, 0x3B, 0x30))
+            : Brushes.Transparent;
+        var thickness = new Thickness(ClickTestMode ? 1 : 0);
+
+        PrevButton.BorderBrush = outline;
+        PlayButton.BorderBrush = outline;
+        NextButton.BorderBrush = outline;
+        PrevButton.BorderThickness = thickness;
+        PlayButton.BorderThickness = thickness;
+        NextButton.BorderThickness = thickness;
+
+        TitleBorder.BorderBrush = outline;
+        TitleBorder.BorderThickness = thickness;
+        CoverBox.BorderBrush = outline;
+        CoverBox.BorderThickness = thickness;
+
+        UpdateClickStats();
+    }
+
+    /// <summary>
+    /// Трассировка событий мыши (только в тестовом режиме) + счётчик
+    /// подтверждённых команд. Не влияет на обработку: не перехватывает
+    /// и не моделирует нажатия.
+    /// </summary>
+    private void WireClickTrace(FrameworkElement element, string name)
+    {
+        element.MouseEnter += (_, _) =>
+        {
+            if (ClickTestMode)
+                DiagnosticLog.Info("OverlayMouse", $"{name}: MouseEnter");
+        };
+
+        element.MouseLeave += (_, _) =>
+        {
+            if (ClickTestMode)
+                DiagnosticLog.Info("OverlayMouse", $"{name}: MouseLeave");
+        };
+
+        element.MouseDown += (_, e) =>
+        {
+            if (ClickTestMode)
+                DiagnosticLog.Info("OverlayMouse",
+                    $"{name}: MouseDown ({e.ChangedButton})");
+        };
+
+        element.MouseUp += (_, e) =>
+        {
+            if (ClickTestMode)
+                DiagnosticLog.Info("OverlayMouse",
+                    $"{name}: MouseUp ({e.ChangedButton})");
+        };
+
+        if (element is Button button)
+        {
+            button.Click += (_, _) =>
+            {
+                if (ClickTestMode)
+                    DiagnosticLog.Info("OverlayMouse", $"{name}: Click");
+                CountClick(name);
+            };
+        }
+        else
+        {
+            // Дополнительный обработчик идёт после XAML-обработчика,
+            // который ставит Handed=true — считаем через AddHandler
+            // с handledEventsToo, чтобы не потерять первый клик.
+            element.AddHandler(MouseLeftButtonUpEvent,
+                new MouseButtonEventHandler((_, _) => CountClick(name)),
+                handledEventsToo: true);
+        }
+    }
+
+    private void OnClickTestModeChanged()
+    {
+        Dispatcher.BeginInvoke((Action)ApplyClickTestVisual);
     }
 
     public TaskbarOverlayWindow()
@@ -119,6 +274,7 @@ public partial class TaskbarOverlayWindow : Window
             _maintenance.Stop();
             Detach();
             _source?.RemoveHook(WndProc);
+            ClickTestModeChanged -= OnClickTestModeChanged;
         };
 
         MouseWheel += OnMouseWheel;
@@ -133,6 +289,15 @@ public partial class TaskbarOverlayWindow : Window
             App.OpenMain();
             App.Navigate("taskbar");
         };
+
+        // Тест кликабельности: трассируем события мыши по элементам.
+        WireClickTrace(CoverBox, "cover");
+        WireClickTrace(TitleBorder, "title");
+        WireClickTrace(PrevButton, "prev");
+        WireClickTrace(PlayButton, "play");
+        WireClickTrace(NextButton, "next");
+        ClickTestModeChanged += OnClickTestModeChanged;
+        if (ClickTestMode) Dispatcher.BeginInvoke((Action)ApplyClickTestVisual);
     }
 
     // ------------------------------------------------------------------

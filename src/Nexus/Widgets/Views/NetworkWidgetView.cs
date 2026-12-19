@@ -24,8 +24,9 @@ public class NetworkWidgetViewModel : WidgetViewModelBase
 
     public void Attach()
     {
-        App.NetworkMonitor?.EnsureStarted(AdapterFilter);
         if (App.NetworkMonitor is null) return;
+        App.NetworkMonitor.Configure(AdapterFilter);
+        App.NetworkMonitor.Attach();
         App.NetworkMonitor.Updated -= OnUpdated;
         App.NetworkMonitor.Updated += OnUpdated;
         OnUpdated();
@@ -33,8 +34,9 @@ public class NetworkWidgetViewModel : WidgetViewModelBase
 
     public void Detach()
     {
-        if (App.NetworkMonitor is not null)
-            App.NetworkMonitor.Updated -= OnUpdated;
+        if (App.NetworkMonitor is null) return;
+        App.NetworkMonitor.Updated -= OnUpdated;
+        App.NetworkMonitor.Detach();
     }
 
     private void OnUpdated()
@@ -46,7 +48,7 @@ public class NetworkWidgetViewModel : WidgetViewModelBase
 
     public void RefreshOptions()
     {
-        App.NetworkMonitor?.EnsureStarted(AdapterFilter);
+        App.NetworkMonitor?.Configure(AdapterFilter);
         NotifyOptionsChanged();
         OnUpdated();
     }

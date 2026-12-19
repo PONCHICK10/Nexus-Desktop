@@ -14,11 +14,16 @@
         SizeToContent="Manual">
 
     <Window.Resources>
-        <!-- Прозрачные кнопки без системыного «капсульного» шаблона:
-             обычный стиль WPF рисует непрозрачную подложку, что запрещено
-             для мини-плеера (кликабельность — через HitTest/WM_NCHITTEST). -->
+        <!-- Кнопки мини-плеера. Фон ОБЯЗАН иметь ненулевой альфа:
+             окно с AllowsTransparency использует поэлементное
+             смешивание (UpdateLayeredWindow), и пиксели с alpha=0
+             не получают мышь на уровне OS — WM_NCHITTEST для них
+             просто не приходит, поэтому «прозрачные» кнопки были
+             некликабельны. #01000000 (1/255) не виден глазу, но
+             делает область интерактивной; клики в пустых местах
+             всё равно уходят в WM_NCHITTEST → HTTRANSPARENT. -->
         <Style x:Key="OverlayControlButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Background" Value="#01000000"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Foreground" Value="White"/>
@@ -27,6 +32,8 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bg"
                                 Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="4">
                             <ContentPresenter HorizontalAlignment="Center"
                                               VerticalAlignment="Center"/>
@@ -87,25 +94,31 @@
                 </Grid>
             </Border>
 
-            <!-- Title / artist -->
-            <StackPanel Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Tag="nexus"
-                        Cursor="Hand"
-                        MouseLeftButtonUp="OnTitleClick">
-                <TextBlock x:Name="TitleText"
-                           FontSize="13"
-                           FontWeight="SemiBold"
-                           Foreground="White"
-                           TextTrimming="CharacterEllipsis"
-                           MaxHeight="18"/>
-                <TextBlock x:Name="ArtistText"
-                           FontSize="11"
-                           Foreground="#A5A5B0"
-                           TextTrimming="CharacterEllipsis"
-                           MaxHeight="15"
-                           Margin="0,1,0,0"/>
-            </StackPanel>
+            <!-- Title / artist. Border с едва заметным альфа (1/255):
+                 StackPanel без фона не получает мышь на layered-окне. -->
+            <Border Grid.Column="1"
+                    x:Name="TitleBorder"
+                    Background="#01000000"
+                    VerticalAlignment="Stretch"
+                    Padding="2,0"
+                    Tag="nexus"
+                    Cursor="Hand"
+                    MouseLeftButtonUp="OnTitleClick">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="White"
+                               TextTrimming="CharacterEllipsis"
+                               MaxHeight="18"/>
+                    <TextBlock x:Name="ArtistText"
+                               FontSize="11"
+                               Foreground="#A5A5B0"
+                               TextTrimming="CharacterEllipsis"
+                               MaxHeight="15"
+                               Margin="0,1,0,0"/>
+                </StackPanel>
+            </Border>
 
             <!-- Controls -->
             <StackPanel x:Name="ButtonsPanel"
@@ -152,5 +165,16 @@
                     Width="0"
                     Background="{DynamicResource Brush.Accent}"/>
         </Border>
+
+        <!-- Счётчики теста кликабельности: видны только в тестовом
+             режиме (см. TaskbarOverlayWindow.SetClickTestMode). -->
+        <TextBlock x:Name="ClickStatsText"
+                   Visibility="Collapsed"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Bottom"
+                   Margin="4,0,0,4"
+                   FontSize="8.5"
+                   Foreground="#FFFF6B60"
+                   Text=""/>
     </Grid>
 </Window>

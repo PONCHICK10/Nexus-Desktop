@@ -38,8 +38,8 @@ public static class WidgetRegistry
             instance => new AudioWidgetView(instance)),
 
         new(WidgetTypes.System, "Мониторинг системы",
-            "Реальная загрузка CPU и оперативной памяти",
-            280, 140, true,
+            "Реальная загрузка CPU, памяти, GPU и температуры",
+            280, 180, true,
             instance => new SystemWidgetView(instance)),
 
         new(WidgetTypes.Notes, "Заметки",

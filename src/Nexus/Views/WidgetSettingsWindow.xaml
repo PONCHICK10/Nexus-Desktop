@@ -139,7 +139,8 @@
                             <TextBox x:Name="TextBox_" Style="{StaticResource Input.Text}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="4">
-                            <TextBlock Text="Акцент" Style="{StaticResource Text.Caption}"/>
+                            <TextBlock Text="Акцент (пусто = цвет темы)"
+                                       Style="{StaticResource Text.Caption}"/>
                             <TextBox x:Name="AccentBox" Style="{StaticResource Input.Text}"/>
                         </StackPanel>
                     </Grid>

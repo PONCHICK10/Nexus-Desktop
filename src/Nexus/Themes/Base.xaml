@@ -429,7 +429,8 @@
                                Margin="3,0,0,0" Focusable="False">
                             <Thumb.Template>
                                 <ControlTemplate TargetType="Thumb">
-                                    <Ellipse Fill="{DynamicResource Brush.ToggleThumb}"/>
+                                    <Ellipse x:Name="ThumbFill"
+                                             Fill="{DynamicResource Brush.ToggleThumb}"/>
                                 </ControlTemplate>
                             </Thumb.Template>
                         </Thumb>
@@ -437,9 +438,11 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background"
-                                    Value="{DynamicResource Brush.Accent}"/>
+                                    Value="{DynamicResource Brush.ToggleChecked}"/>
                             <Setter TargetName="Track" Property="BorderBrush"
-                                    Value="{DynamicResource Brush.Accent}"/>
+                                    Value="{DynamicResource Brush.ToggleChecked}"/>
+                            <Setter TargetName="ThumbFill" Property="Fill"
+                                    Value="{DynamicResource Brush.ToggleThumbChecked}"/>
                             <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
                             <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0"/>
                         </Trigger>
@@ -766,14 +769,20 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bg" Background="Transparent">
                         <Grid>
-                            <Border x:Name="Hover" Background="#E81123" Opacity="0"/>
+                            <!-- 0.2.2: без жёсткого красного #E81123 —
+                                 красный в интерфейсе только для ошибок
+                                 и опасных действий (Brush.Danger). -->
+                            <Border x:Name="Hover"
+                                    Background="{DynamicResource Brush.ControlPressed}"
+                                    Opacity="0"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Hover" Property="Opacity" Value="1"/>
-                            <Setter Property="Foreground" Value="White"/>
+                            <Setter Property="Foreground"
+                                    Value="{DynamicResource Brush.Text}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Hover" Property="Opacity" Value="0.75"/>
